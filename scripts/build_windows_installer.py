@@ -46,7 +46,13 @@ def main():
             copy(base / folder, runtime / folder)
         for name in ('python.exe', 'pythonw.exe', 'python312.dll', 'python3.dll',
                      'vcruntime140.dll', 'vcruntime140_1.dll', 'LICENSE.txt'):
-            shutil.copy2(base / name, runtime / name)
+            source = base / name
+            if not source.exists() and name.startswith('vcruntime'):
+                source = ROOT / '.venv' / 'Lib' / 'site-packages' / 'PySide6' / name
+            if source.exists():
+                shutil.copy2(source, runtime / name)
+            elif not name.startswith('vcruntime'):
+                raise FileNotFoundError(source)
         copy(ROOT / '.venv' / 'Lib' / 'site-packages', runtime / 'Lib' / 'site-packages')
         for folder in ('backend', 'ui', 'design'):
             copy(ROOT / folder, app / folder)

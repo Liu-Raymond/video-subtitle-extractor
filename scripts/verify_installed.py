@@ -10,6 +10,7 @@ sys.path.insert(0, str(ROOT))
 
 
 def main():
+    cpu_test = '--cpu' in sys.argv[1:]
     from PySide6.QtWidgets import QApplication
     from backend.config import config, VERSION
     from gui import SubtitleExtractorGUI
@@ -22,7 +23,7 @@ def main():
     data = Path(os.environ['VSE_DATA_HOME'])
     config.checkUpdateOnStartup.value = False
     config.cropToSelection.value = True
-    config.hardwareAcceleration.value = True
+    config.hardwareAcceleration.value = not cpu_test
     config.mode.value = 'fast'
     config.language.value = 'ch'
     app = QApplication([])
@@ -41,7 +42,8 @@ def main():
     height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     cap.release()
     extractor = SubtitleExtractor(str(sample))
-    assert extractor.hardware_accelerator.has_cuda(), 'Packaged Paddle did not activate CUDA'
+    if not cpu_test:
+        assert extractor.hardware_accelerator.has_cuda(), 'Packaged Paddle did not activate CUDA'
     extractor.sub_area = SubtitleArea(int(height * .80), int(height * .97), int(width * .05), int(width * .95))
     extractor.subtitle_output_path = str(data / 'verification.srt')
     extractor.run()
@@ -49,6 +51,7 @@ def main():
     assert len(subtitles) >= 3, 'Packaged extraction produced incomplete subtitles'
     result = {'version': VERSION, 'python': sys.executable, 'paddle': paddle.__version__,
               'cuda': paddle.version.cuda(), 'gui': 'passed', 'crop_to_selection': True,
+              'gpu_test_requested': not cpu_test,
               'subtitles': len(subtitles), 'srt': extractor.subtitle_output_path}
     (data / 'verification.json').write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')
     print(json.dumps(result, ensure_ascii=False))

@@ -34,9 +34,10 @@ internal static class Launcher {
             Directory.CreateDirectory(Path.Combine(data, "config"));
             string app = Path.Combine(root, "app");
             string runtime = Path.Combine(root, "runtime");
-            bool verify = args.Length > 0 && args[0] == "--verify";
+            bool verifyCpu = args.Length > 0 && args[0] == "--verify-cpu";
+            bool verify = args.Length > 0 && (args[0] == "--verify" || verifyCpu);
             string script = Path.Combine(app, verify ? "scripts\\verify_installed.py" : "gui.py");
-            var info = new ProcessStartInfo(Path.Combine(runtime, "python.exe"), Quote(script));
+            var info = new ProcessStartInfo(Path.Combine(runtime, "python.exe"), Quote(script) + (verifyCpu ? " --cpu" : ""));
             info.WorkingDirectory = app;
             info.UseShellExecute = false;
             info.CreateNoWindow = true;
