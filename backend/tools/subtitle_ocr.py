@@ -140,6 +140,7 @@ def ocr_task_consumer(ocr_queue, raw_subtitle_path, sub_area, video_path, option
     with open(partial_path, 'w', encoding='utf-8') as output:
         config.language.value = options.REC_CHAR_TYPE
         config.mode.value = getattr(options, 'MODE', config.mode.value)
+        config.ocrModel.value = getattr(options, 'OCR_MODEL', config.ocrModel.value)
         config.cropToSelection.value = getattr(options, 'CROP_TO_SELECTION', True)
         text_recogniser = OcrRecogniser()
         text_recogniser.hardware_accelerator = options.HARDWARD_ACCELERATOR

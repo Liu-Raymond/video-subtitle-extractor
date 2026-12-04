@@ -48,6 +48,7 @@ class AdvancedSettingInterface(ScrollArea):
 
     def setup_layout(self):
         self.advanced_group.addSettingCard(self.runtime_environment)
+        self.advanced_group.addSettingCard(self.ocr_model)
         self.advanced_group.addSettingCard(self.rec_batch_number)
         self.advanced_group.addSettingCard(self.max_batch_size)
         self.advanced_group.addSettingCard(self.crop_to_selection)
@@ -101,6 +102,15 @@ class AdvancedSettingInterface(ScrollArea):
         )
         self.runtime_environment.setToolTip(sys.executable)
         self.runtime_environment.clicked.connect(self.choose_runtime_environment)
+
+        self.ocr_model = ComboBoxSettingCard(
+            configItem=config.ocrModel,
+            icon=FluentIcon.SEARCH,
+            title=tr['Setting']['OcrModel'],
+            content=tr['Setting']['OcrModelDesc'],
+            texts=['PP-OCRv6', 'PP-OCRv5'],
+            parent=self.advanced_group,
+        )
         
         # 每张图中同时识别的文本框数量
         self.rec_batch_number = RangeSettingCard(

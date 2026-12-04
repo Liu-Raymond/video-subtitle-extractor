@@ -3,13 +3,24 @@
 ## 此 fork 的 Windows 修复与启动
 
 安装版在本 fork 的 [Releases](https://github.com/Liu-Raymond/video-subtitle-extractor/releases) 发布。
-默认发布 `VideoSubtitleExtractor-Raymond-2.3.0-Core-Setup.exe`，约 308 MiB，包含程序、识别模型和关键帧提取工具。
+默认发布 `VideoSubtitleExtractor-Raymond-2.3.1-Core-Setup.exe`，约 432 MiB，包含程序、识别模型和关键帧提取工具。
 Python、Paddle、Qt 和大型 GPU 识别运行库使用外部兼容环境，不会随每次软件安装重复打包，也不会自动下载。
 
 首次启动时选择已有环境中的 `python.exe`；之后可在“高级设置 → 识别运行环境”中更换，重启生效。
 选择结果保存在 `%LOCALAPPDATA%\VideoSubtitleExtractor-Raymond\config\runtime-path.txt`。
 多个版本兼容的软件可以共用同一个环境。不同软件自带的 CUDA/cuDNN 版本不能仅凭文件名相同就互相替换。
-本版本已验证 Python 3.12、Paddle GPU 3.3.0、PaddleOCR 3.4.1、CUDA 12.9，完整依赖见 `requirements-windows-gpu-lock.txt`。
+本版本已验证 Python 3.12、Paddle GPU 3.3.0、PaddleOCR/PaddleX 3.7.0、CUDA 12.9，完整依赖见 `requirements-windows-gpu-lock.txt`。
+
+默认使用独立下载的官方 PP-OCRv6 模型，快速模式使用 small，自动和精确模式使用 medium。
+“高级设置 → 文字识别模型”可切回 PP-OCRv5，对新任务生效。
+v6 未覆盖的语言继续使用已有 v5 语言专用模型。v6 的 small/medium 模型合计约 163 MiB，
+模型独立于共享 Python/GPU 环境，不复用其他项目的模型目录。
+源码运行前执行 `scripts/download_ocr_models.py` 下载模型；安装包已包含模型，运行时不会自动下载。
+下载器和打包器会核对 `backend/models/V6/manifest.json` 中的 SHA-256。
+
+本地从 5 段视频抽取 30 帧对比（简体、繁体、英文及双语，包括无字幕帧），
+v6 修正了部分简繁混用和英文空格问题，但 medium 仍存在繁体字回退和背景误识别案例，
+因此保留 v5 兼容选项。这是小样本检查，不代表总体字幕准确率。
 
 配置、缓存和日志保存在 `%LOCALAPPDATA%\VideoSubtitleExtractor-Raymond`，与程序和共享环境分开。
 卸载本体不会删除共享环境或用户数据。
@@ -35,8 +46,8 @@ CPU 环境使用 `requirements.txt`；同一个环境不要同时安装 CPU 和 
 PaddleOCR 3.x 在此实现中使用 Paddle 后端；检测到 DirectML/ONNX provider
 不代表 OCR 已使用 GPU。VideoSubFinder 的关键帧检测使用 CPU，OCR 可独立使用 NVIDIA GPU。
 
-2026-12-04 已在 Windows、RTX 5070 Ti、Paddle 3.3.0 / CUDA 12.9 上验证快速、自动和精确模式，
-三种模式均从仓库中文测试视频的前 6 秒生成 3 条非空字幕，27 项回归测试通过。
+2026-12-05 已在 Windows、RTX 5070 Ti、Paddle 3.3.0 / CUDA 12.9 上验证 v6 快速、自动和精确模式，
+三种模式均从仓库中文测试视频的前 6 秒生成 3 条非空字幕，32 项回归测试通过。
 CPU 单帧识别也已验证。短片段测试包含模型冷启动，不能用于推算长视频速度；
 原先出现问题的长视频尚需实际复测。本体包已通过安装、共享环境 GPU 识别和卸载验证。
 
@@ -46,6 +57,7 @@ CPU 单帧识别也已验证。短片段测试包含模型冷启动，不能用�
 $Python = Get-Content "$env:LOCALAPPDATA\VideoSubtitleExtractor-Raymond\config\runtime-path.txt"
 & $Python -m unittest discover -s tests -v
 & $Python scripts/check_runtime.py
+& $Python scripts/download_ocr_models.py
 & $Python scripts/validate_extraction.py --mode fast
 & $Python scripts/build_core_installer.py
 ```

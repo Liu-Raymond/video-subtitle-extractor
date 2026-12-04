@@ -25,6 +25,10 @@ def main():
         errors.append('Paddle 3.x is required')
     if not versions.get('paddleocr', '').startswith('3.'):
         errors.append('PaddleOCR 3.x is required')
+    for package in ('paddleocr', 'paddlex'):
+        parts = versions.get(package, '0.0').split('.')
+        if len(parts) < 2 or not all(p.isdigit() for p in parts[:2]) or tuple(map(int, parts[:2])) < (3, 7):
+            errors.append(f'{package} 3.7 or newer is required for PP-OCRv6')
     result = {'python': sys.executable, 'versions': versions,
               'missing_modules': missing, 'errors': errors}
     print(json.dumps(result, ensure_ascii=False))

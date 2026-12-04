@@ -24,6 +24,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--mode', choices=['fast', 'auto', 'accurate'], default='fast')
     parser.add_argument('--cpu', action='store_true')
+    parser.add_argument('--model', choices=['v6', 'v5'], default='v6')
     args = parser.parse_args()
     output = ROOT / 'validation-output'
     output.mkdir(exist_ok=True)
@@ -41,6 +42,7 @@ def main():
     writer.release()
     cap.release()
     config.mode.value = args.mode
+    config.ocrModel.value = args.model
     config.language.value = 'ch'
     config.hardwareAcceleration.value = not args.cpu
     config.debugNoDeleteCache.value = True
@@ -58,6 +60,9 @@ def main():
     result = {'paddle': paddle.__version__, 'cuda': paddle.version.cuda(),
               'gpu_count': paddle.device.cuda.device_count(), 'mode': args.mode,
               'accelerator': extractor.hardware_accelerator.accelerator_name,
+              'model_generation': extractor.model_config.MODEL_VERSION,
+              'detection_model': extractor.model_config.DET_MODEL_NAME,
+              'recognition_model': extractor.model_config.REC_MODEL_NAME,
               'seconds': round(time.monotonic() - start, 3), 'subtitles': len(subtitles),
               'srt': extractor.subtitle_output_path, 'progress': progress}
     (output / f'result-{args.mode}.json').write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')

@@ -4,8 +4,8 @@ using System.IO;
 using System.Text;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("2.3.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("2.3.0.0")]
+[assembly: System.Reflection.AssemblyVersion("2.3.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.3.1.0")]
 [assembly: System.Reflection.AssemblyProduct("Video Subtitle Extractor Raymond")]
 
 internal static class Launcher {
@@ -108,7 +108,7 @@ internal static class Launcher {
             if (verify) info.EnvironmentVariables["QT_QPA_PLATFORM"] = "offscreen";
             string logPath = Path.Combine(data, "logs", "application.log");
             using (var log = TextWriter.Synchronized(new StreamWriter(logPath, true, Encoding.UTF8))) {
-                log.WriteLine("\n=== VSE Raymond 2.3.0 " + DateTime.Now.ToString("s") + " ===");
+                log.WriteLine("\n=== VSE Raymond 2.3.1 " + DateTime.Now.ToString("s") + " ===");
                 log.Flush();
                 using (var process = new Process()) {
                     process.StartInfo = info;

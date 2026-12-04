@@ -48,10 +48,26 @@ class PaddleModelConfig:
 
         # 如果设置了识别文本语言类型，则设置为对应的语言
         if self.REC_CHAR_TYPE in self.MULTI_LANG:
-            resolved = self._resolve_models()
+            use_v6 = config.ocrModel.value == 'v6' and self.REC_CHAR_TYPE in (
+                ['ch', 'chinese_cht', 'en', 'japan'] + [lang for lang in self.LATIN_LANG if lang != 'pi'])
+            resolved = self._resolve_v6_models() if use_v6 else self._resolve_models()
             if resolved:
-                self.MODEL_VERSION = 'V5'
+                self.MODEL_VERSION = 'V6' if use_v6 else 'V5'
                 self.DET_MODEL_PATH, self.REC_MODEL_PATH, self.DET_MODEL_NAME, self.REC_MODEL_NAME = resolved
+            else:
+                raise FileNotFoundError('Required local OCR models are missing; select an installed model in Advanced Settings.')
+
+    def _resolve_v6_models(self):
+        size = 'small' if config.mode.value == 'fast' else 'medium'
+        names = [f'PP-OCRv6_{size}_{task}' for task in ('det', 'rec')]
+        paths = [os.path.join(self.MODEL_BASE, 'V6', name + '_infer') for name in names]
+        for path in paths:
+            for filename in ('inference.json', 'inference.pdiparams', 'inference.yml'):
+                if not os.path.isfile(os.path.join(path, filename)):
+                    raise FileNotFoundError(
+                        'PP-OCRv6 model files are missing. Run scripts/download_ocr_models.py '
+                        'or select PP-OCRv5 in Advanced Settings.')
+        return paths[0], paths[1], names[0], names[1]
 
     def _get_v5_rec_model_name(self, lang):
         """

@@ -106,6 +106,23 @@ class PreviewTests(unittest.TestCase):
             config.cropToSelection.value = old
             panel.close()
 
+    def test_model_selector_updates_and_saves_config(self):
+        from unittest.mock import patch
+        from qfluentwidgets import qconfig
+        from backend.config import config
+        from ui.advanced_setting_interface import AdvancedSettingInterface
+        old = config.ocrModel.value
+        panel = AdvancedSettingInterface()
+        try:
+            with patch.object(qconfig, 'save') as save:
+                for index, expected in ((1, 'v5'), (0, 'v6')):
+                    panel.ocr_model.comboBox.setCurrentIndex(index)
+                    self.assertEqual(config.ocrModel.value, expected)
+                save.assert_called()
+        finally:
+            config.ocrModel.value = old
+            panel.close()
+
     def test_runtime_selector_saves_shared_interpreter_for_next_launch(self):
         import sys
         from unittest.mock import patch

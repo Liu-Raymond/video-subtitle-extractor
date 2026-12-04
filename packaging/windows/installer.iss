@@ -15,7 +15,7 @@ AppName=Video Subtitle Extractor Raymond Core
 #else
 AppName=Video Subtitle Extractor Raymond
 #endif
-AppVersion=2.3.0
+AppVersion=2.3.1
 AppPublisher=Liu-Raymond
 AppPublisherURL=https://github.com/Liu-Raymond/video-subtitle-extractor
 AppSupportURL=https://github.com/Liu-Raymond/video-subtitle-extractor/issues

@@ -1,10 +1,10 @@
-name: Build Raymond Windows GPU installer
+name: Build Raymond Windows core installer
 
 on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   installer:
@@ -14,7 +14,6 @@ jobs:
       PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK: 'True'
       QT_QPA_PLATFORM: offscreen
       PYTHONUTF8: '1'
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,34 +21,24 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install exact GPU dependencies without wheel cache
+      - name: Install build dependencies without wheel cache
         run: |
           python -m venv .venv
           .\.venv\Scripts\python.exe -m pip install --no-cache-dir -r requirements-windows-gpu-lock.txt
-      - name: Regression and installer download tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Download official v6 models and verify hashes
         run: |
-          $env:PADDLE_PDX_CACHE_HOME = Join-Path $env:RUNNER_TEMP 'paddlex-cache'
+          .\.venv\Scripts\python.exe scripts\download_ocr_models.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Regression tests
+        run: |
           .\.venv\Scripts\python.exe -m unittest discover -s tests -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          .\.venv\Scripts\python.exe scripts\test_web_setup.py
-      - name: Prepare offline sample and portable distribution
+      - name: Prepare offline verification sample
         run: |
           $env:VSE_DATA_HOME = Join-Path $env:RUNNER_TEMP 'vse-source-verification'
-          $env:PADDLE_PDX_CACHE_HOME = Join-Path $env:RUNNER_TEMP 'paddlex-cache'
           .\.venv\Scripts\python.exe scripts\validate_extraction.py --mode fast --cpu
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          .\.venv\Scripts\python.exe scripts\build_windows_installer.py --stage-only
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python scripts\verify_runtime_hashes.py
-      - name: Verify native launcher and packaged CPU extraction
-        run: |
-          $env:VSE_DATA_HOME = Join-Path $env:RUNNER_TEMP 'vse-packaged-verification'
-          $p = Start-Process -FilePath '.\dist\VideoSubtitleExtractor-Raymond\VideoSubtitleExtractor-Raymond.exe' -ArgumentList '--verify-cpu' -WindowStyle Hidden -PassThru -Wait
-          if ($p.ExitCode -ne 0) {
-            Get-Content (Join-Path $env:VSE_DATA_HOME 'logs\application.log') -Tail 100
-            exit $p.ExitCode
-          }
-          Get-Content (Join-Path $env:VSE_DATA_HOME 'verification.json')
       - name: Download signature-verified portable Inno Setup
         run: |
           New-Item -ItemType Directory -Force .tools | Out-Null
@@ -59,16 +48,21 @@ jobs:
           $compilerDir = Join-Path $PWD '.tools\inno'
           $p = Start-Process -FilePath '.tools\inno-setup.exe' -ArgumentList @('/PORTABLE=1','/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="' + $compilerDir + '"')) -WindowStyle Hidden -PassThru -Wait
           if ($p.ExitCode -ne 0) { exit $p.ExitCode }
-      - name: Free duplicate dependency copy before compression
+      - name: Build core installer without bundling the environment
         run: |
-          $workspace = [System.IO.Path]::GetFullPath($env:GITHUB_WORKSPACE)
-          $target = (Resolve-Path '.venv\Lib\site-packages').Path
-          if (-not $target.StartsWith(($workspace + '\.venv\'), [System.StringComparison]::OrdinalIgnoreCase)) { throw 'Cleanup target outside workspace virtual environment' }
-          Remove-Item -LiteralPath $target -Recurse -Force
-      - name: Build setup and GitHub release assets
+          .\.venv\Scripts\python.exe scripts\build_core_installer.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify native launcher using external build environment
         run: |
-          python scripts\build_windows_installer.py --skip-stage
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python scripts\prepare_github_release.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          gh release upload v2.3.0 --repo '${{ github.repository }}' --clobber installer_output\VideoSubtitleExtractor-Raymond-2.3.0-GPU-WebSetup.exe installer_output\VideoSubtitleExtractor-Raymond-2.3.0-GPU-data-1.bin installer_output\VideoSubtitleExtractor-Raymond-2.3.0-GPU-data-2.bin installer_output\installer-manifest.json installer_output\SHA256SUMS.txt
+          $env:VSE_DATA_HOME = Join-Path $env:RUNNER_TEMP 'vse-packaged-verification'
+          $env:VSE_PYTHON_EXE = (Resolve-Path '.venv\Scripts\python.exe').Path
+          $p = Start-Process -FilePath '.\dist\VideoSubtitleExtractor-Raymond-Core\VideoSubtitleExtractor-Raymond.exe' -ArgumentList '--verify-cpu' -WindowStyle Hidden -PassThru -Wait
+          if ($p.ExitCode -ne 0) {
+            Get-Content (Join-Path $env:VSE_DATA_HOME 'logs\application.log') -Tail 100
+            exit $p.ExitCode
+          }
+          Get-Content (Join-Path $env:VSE_DATA_HOME 'verification.json')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raymond-core-installer
+          path: installer_output_core/*Core-Setup.exe

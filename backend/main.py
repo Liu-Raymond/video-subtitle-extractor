@@ -1035,6 +1035,7 @@ class SubtitleExtractor:
                     self.update_progress(ocr=progress.update(*value))
         options = {
             'CROP_TO_SELECTION': config.cropToSelection.value,
+            'OCR_MODEL': config.ocrModel.value,
             'MODE': config.mode.value,
             'REC_CHAR_TYPE': config.language.value,
             'DROP_SCORE': config.dropScore.value / 100.0,

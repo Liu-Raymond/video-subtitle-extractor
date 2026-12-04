@@ -367,6 +367,9 @@ $RECYCLE.BIN/
 /test2.py
 /subtitle.ini
 /backend/models/**/*.onnx
+/backend/models/V6/*/inference.json
+/backend/models/V6/*/inference.pdiparams
+/backend/models/V6/*/inference.yml
 /config/config.json
 /.claude/
 /installer_output/

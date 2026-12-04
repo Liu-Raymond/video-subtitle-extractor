@@ -7,7 +7,7 @@ from backend.tools.constant import SubtitleArea, VideoSubFinderDecoder
 import configparser
 
 # 项目版本号
-VERSION = "2.3.0"
+VERSION = "2.3.1"
 PROJECT_HOME_URL = "https://github.com/Liu-Raymond/video-subtitle-extractor"
 PROJECT_ISSUES_URL = PROJECT_HOME_URL + "/issues"
 PROJECT_RELEASES_URL = PROJECT_HOME_URL + "/releases"
@@ -51,6 +51,7 @@ class Config(QConfig):
     language = OptionsConfigItem("Main", "Language", "ch", OptionsValidator([name for name in tr["Language"]]))
     # 识别模式设置
     mode = OptionsConfigItem("Main", "Mode", "fast",  OptionsValidator(["auto", "fast", "accurate"]))
+    ocrModel = OptionsConfigItem("Main", "OcrModel", "v6", OptionsValidator(["v6", "v5"]))
     # 是否生成TXT文本字幕
     generateTxt = ConfigItem("Main", "GenerateTxt", False, BoolValidator())
     # 每张图中同时识别6个文本框中的文本，GPU显存越大，该数值可以设置越大

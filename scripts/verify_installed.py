@@ -25,6 +25,7 @@ def main():
     config.cropToSelection.value = True
     config.hardwareAcceleration.value = not cpu_test
     config.mode.value = 'fast'
+    config.ocrModel.value = 'v6'
     config.language.value = 'ch'
     app = QApplication([])
     window = SubtitleExtractorGUI()
@@ -50,6 +51,9 @@ def main():
     subtitles = pysrt.open(extractor.subtitle_output_path, encoding='utf-8')
     assert len(subtitles) >= 3, 'Packaged extraction produced incomplete subtitles'
     result = {'version': VERSION, 'python': sys.executable, 'paddle': paddle.__version__,
+              'model_generation': extractor.model_config.MODEL_VERSION,
+              'detection_model': extractor.model_config.DET_MODEL_NAME,
+              'recognition_model': extractor.model_config.REC_MODEL_NAME,
               'cuda': paddle.version.cuda(), 'gui': 'passed', 'crop_to_selection': True,
               'gpu_test_requested': not cpu_test,
               'subtitles': len(subtitles), 'srt': extractor.subtitle_output_path}

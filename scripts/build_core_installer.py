@@ -1,5 +1,6 @@
 """Package only VSE code, models and video helper; reuse an external environment."""
 import json
+import hashlib
 from pathlib import Path
 import shutil
 import subprocess
@@ -8,6 +9,16 @@ from build_windows_installer import ROOT, copy
 
 
 def main():
+    model_root = ROOT / 'backend' / 'models' / 'V6'
+    manifest = json.loads((model_root / 'manifest.json').read_text(encoding='utf-8'))
+    for model, metadata in manifest.items():
+        for filename, expected in metadata['files'].items():
+            path = model_root / model / filename
+            if not path.is_file():
+                raise RuntimeError('Missing v6 models. Run scripts/download_ocr_models.py before building.')
+            with path.open('rb') as source:
+                if hashlib.file_digest(source, 'sha256').hexdigest() != expected['sha256']:
+                    raise RuntimeError(f'Model checksum mismatch: {path}')
     sample = ROOT / 'validation-output' / 'sample-fast.mp4'
     if not sample.exists():
         raise RuntimeError('Run scripts/validate_extraction.py --mode fast first to create the offline verification sample')
@@ -32,7 +43,7 @@ def main():
     if (package / 'runtime').exists():
         raise RuntimeError('Core package must not contain a bundled runtime')
     (package / 'build-info.json').write_text(json.dumps({
-        'version': '2.3.0', 'variant': 'core', 'runtime_included': False,
+        'version': '2.3.1', 'variant': 'core', 'runtime_included': False,
         'source': 'https://github.com/Liu-Raymond/video-subtitle-extractor',
     }, indent=2), encoding='utf-8')
     compiler = 'C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe'
@@ -44,7 +55,7 @@ def main():
     output.mkdir(exist_ok=True)
     subprocess.run([str(ROOT / '.tools' / 'inno' / 'ISCC.exe'),
                     '/DPackageDir=' + str(package), '/DOutputDir=' + str(output),
-                    '/DOutputBaseName=VideoSubtitleExtractor-Raymond-2.3.0-Core-Setup',
+                    '/DOutputBaseName=VideoSubtitleExtractor-Raymond-2.3.1-Core-Setup',
                     '/DCorePackage=1', str(ROOT / 'packaging' / 'windows' / 'installer.iss')], check=True)
 
 
