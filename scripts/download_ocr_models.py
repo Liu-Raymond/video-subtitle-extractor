@@ -1,4 +1,4 @@
-"""Download independent PP-OCRv6 Paddle inference models from the official host."""
+"""Download independent PP-OCRv6 small Paddle models from the official host."""
 import hashlib
 import json
 from pathlib import Path
@@ -17,7 +17,7 @@ def main():
     manifest_path = target / 'manifest.json'
     expected = json.loads(manifest_path.read_text(encoding='utf-8')) if manifest_path.exists() else {}
     manifest = {}
-    for size in ('small', 'medium'):
+    for size in ('small',):
         for task in ('det', 'rec'):
             name = f'PP-OCRv6_{size}_{task}_infer'
             destination = target / name

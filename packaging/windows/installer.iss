@@ -15,7 +15,7 @@ AppName=Video Subtitle Extractor Raymond Core
 #else
 AppName=Video Subtitle Extractor Raymond
 #endif
-AppVersion=2.3.1
+AppVersion=2.3.2
 AppPublisher=Liu-Raymond
 AppPublisherURL=https://github.com/Liu-Raymond/video-subtitle-extractor
 AppSupportURL=https://github.com/Liu-Raymond/video-subtitle-extractor/issues
@@ -46,6 +46,11 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "{#PackageDir}\*"; DestDir: "{app}"; Excludes: "*.pyc,__pycache__\*,report.log,error.log,previous_video.inf"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[InstallDelete]
+Type: filesandordirs; Name: "{app}\app\backend\models\V5"
+Type: filesandordirs; Name: "{app}\app\backend\models\V6\PP-OCRv6_medium_det_infer"
+Type: filesandordirs; Name: "{app}\app\backend\models\V6\PP-OCRv6_medium_rec_infer"
 
 [Icons]
 Name: "{group}\Video Subtitle Extractor Raymond"; Filename: "{app}\VideoSubtitleExtractor-Raymond.exe"; WorkingDir: "{app}"

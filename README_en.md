@@ -1,5 +1,10 @@
 [简体中文](README.md) | English
 
+This fork's v2.3.2 core installer uses only **PP-OCRv6 small** for detection and recognition
+in every extraction mode. Models total about 30 MiB; the installer is about 115 MiB.
+It reuses an external compatible Python/Paddle environment and does not bundle GPU runtimes.
+Upgrading removes obsolete v5 and v6 medium models from the application directory.
+
 <p align="center"><img src="https://github.com/YaoFANGUK/video-subtitle-extractor/raw/main/design/icon_1024.png" alt="VSE Logo" width="128"/></p>
 
 ## Introduction
@@ -19,11 +24,11 @@ Key features:
 - [Remove watermarks, channel logos, and original hard-coded subtitles — use with: video-subtitle-remover (VSR)](https://github.com/YaoFANGUK/video-subtitle-remover/tree/main)
 - Remove duplicate subtitle lines and generate SRT subtitle files / TXT text files
 - Support **batch extraction** of video subtitles
-- Multi-language: supports subtitle extraction in **87 languages**, including **Simplified Chinese (Chinese-English bilingual)**, **Traditional Chinese**, **English**, **Japanese**, **Korean**, **Vietnamese**, **Arabic**, **French**, **German**, **Russian**, **Spanish**, **Portuguese**, **Italian**, and more
+- Multi-language: Simplified/Traditional Chinese, English, Japanese and Latin-script languages covered by PP-OCRv6 small. Only supported languages appear in the selector; Korean, Arabic and Russian are not supported in this reduced package.
 - Multiple modes:
-  - **Fast**: (Recommended) Uses a lightweight model for quick subtitle extraction. May miss a small number of subtitles and have minor typos.
-  - **Auto**: (Recommended) Automatically selects the model — uses the lightweight model on CPU and the precise model on GPU. Slower extraction speed, may miss a small number of subtitles, but with almost no typos.
-  - **Precise**: (Not recommended) Uses the precise model with frame-by-frame detection on GPU. No missed subtitles and almost no typos, but **very slow**.
+  - **Fast**: Recommended for initial extraction; uses PP-OCRv6 small.
+  - **Auto**: Uses automatic subtitle-frame extraction; the OCR model remains PP-OCRv6 small.
+  - **Precise**: Uses frame-by-frame detection on GPU; the OCR model remains PP-OCRv6 small. More frames generally take longer to process.
 
 > Please use Fast/Auto mode first. Only switch to Precise mode if the first two modes miss too many subtitle lines.
 
@@ -32,7 +37,7 @@ Key features:
 **Highlights**:
 
 - Uses local OCR recognition — no need to configure any API or connect to online OCR services such as Baidu or Alibaba
-- Supports GPU acceleration for higher accuracy and faster extraction speed
+- Supports GPU acceleration for faster OCR with the same model
 
 **Usage Guide**:
 

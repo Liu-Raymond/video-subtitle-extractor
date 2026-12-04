@@ -29,7 +29,7 @@ class SettingInterface(QtWidgets.QVBoxLayout):
             configItem=config.language,
             icon=FluentIcon.FONT,
             title=tr["LanguageModeGUI"]["SubtitleLanguage"],
-            content="",
+            content=tr['Setting']['OcrLanguageCoverage'],
             parent=parent,
             texts=[tr['Language'][i] for i in config.language.validator.options],
         )
@@ -40,7 +40,7 @@ class SettingInterface(QtWidgets.QVBoxLayout):
             configItem=config.mode,
             icon=FluentIcon.SETTING,
             title=tr["LanguageModeGUI"]["Mode"],
-            content="",
+            content=tr['Setting']['OcrModeDesc'],
             parent=parent,
             texts=[tr['Mode'][i] for i in config.mode.validator.options],
         )

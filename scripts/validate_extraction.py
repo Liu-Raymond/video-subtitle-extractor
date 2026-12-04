@@ -24,7 +24,6 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--mode', choices=['fast', 'auto', 'accurate'], default='fast')
     parser.add_argument('--cpu', action='store_true')
-    parser.add_argument('--model', choices=['v6', 'v5'], default='v6')
     args = parser.parse_args()
     output = ROOT / 'validation-output'
     output.mkdir(exist_ok=True)
@@ -42,7 +41,6 @@ def main():
     writer.release()
     cap.release()
     config.mode.value = args.mode
-    config.ocrModel.value = args.model
     config.language.value = 'ch'
     config.hardwareAcceleration.value = not args.cpu
     config.debugNoDeleteCache.value = True

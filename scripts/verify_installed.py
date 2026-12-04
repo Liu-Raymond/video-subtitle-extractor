@@ -25,7 +25,6 @@ def main():
     config.cropToSelection.value = True
     config.hardwareAcceleration.value = not cpu_test
     config.mode.value = 'fast'
-    config.ocrModel.value = 'v6'
     config.language.value = 'ch'
     app = QApplication([])
     window = SubtitleExtractorGUI()

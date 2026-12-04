@@ -1,51 +1,45 @@
 import os
 import tempfile
 import unittest
-from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 os.environ.setdefault('PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK', 'True')
-from backend.config import config
+from backend.config import config, tr
+from backend.tools.ocr_languages import SUPPORTED_OCR_LANGUAGES
 from backend.tools.paddle_model_config import PaddleModelConfig
 
 
 class ModelSelectionTests(unittest.TestCase):
     def setUp(self):
-        for item in (config.mode, config.ocrModel, config.language):
+        for item in (config.mode, config.language):
             self.addCleanup(setattr, item, 'value', item.value)
         config.language.value = 'ch'
 
-    def test_v6_uses_small_for_fast_and_medium_for_other_modes(self):
-        config.ocrModel.value = 'v6'
-        for mode, size in (('fast', 'small'), ('auto', 'medium'), ('accurate', 'medium')):
-            with self.subTest(mode=mode):
-                config.mode.value = mode
-                with patch('backend.tools.paddle_model_config.os.path.isfile', return_value=True):
-                    model = PaddleModelConfig(None)
-                self.assertEqual(model.MODEL_VERSION, 'V6')
-                self.assertEqual(model.DET_MODEL_NAME, f'PP-OCRv6_{size}_det')
-                self.assertEqual(model.REC_MODEL_NAME, f'PP-OCRv6_{size}_rec')
+    def test_every_mode_and_supported_language_uses_only_small(self):
+        for mode in ('fast', 'auto', 'accurate'):
+            config.mode.value = mode
+            for language in SUPPORTED_OCR_LANGUAGES:
+                with self.subTest(mode=mode, language=language):
+                    config.language.value = language
+                    with patch('backend.tools.paddle_model_config.os.path.isfile', return_value=True):
+                        model = PaddleModelConfig(None)
+                    self.assertEqual(model.DET_MODEL_NAME, 'PP-OCRv6_small_det')
+                    self.assertEqual(model.REC_MODEL_NAME, 'PP-OCRv6_small_rec')
 
-    def test_v5_remains_selectable(self):
-        config.ocrModel.value = 'v5'
-        config.mode.value = 'fast'
-        model = PaddleModelConfig(None)
-        self.assertEqual(model.MODEL_VERSION, 'V5')
-        self.assertEqual(model.REC_MODEL_NAME, 'PP-OCRv5_mobile_rec')
+    def test_language_selector_excludes_unsupported_languages(self):
+        self.assertEqual(set(config.language.validator.options), set(SUPPORTED_OCR_LANGUAGES))
+        for language in ('korean', 'ar', 'ru', 'pi'):
+            self.assertNotIn(language, config.language.validator.options)
+        for language in config.language.validator.options:
+            self.assertIn(language, tr['Language'])
 
-    def test_v6_uses_v5_for_unsupported_language(self):
-        config.ocrModel.value = 'v6'
-        config.language.value = 'korean'
-        model = PaddleModelConfig(None)
-        self.assertEqual(model.MODEL_VERSION, 'V5')
-        self.assertEqual(model.REC_MODEL_NAME, 'korean_PP-OCRv5_mobile_rec')
+    def test_unsupported_direct_request_fails_instead_of_using_another_model(self):
+        invalid = SimpleNamespace(language=SimpleNamespace(value='korean'))
+        with patch('backend.tools.paddle_model_config.config', invalid), self.assertRaisesRegex(ValueError, 'does not support'):
+            PaddleModelConfig(None)
 
-    def test_missing_v6_fails_instead_of_downloading_default_models(self):
-        config.ocrModel.value = 'v6'
+    def test_missing_small_fails_instead_of_downloading_default_models(self):
         with tempfile.TemporaryDirectory() as empty, patch('backend.tools.paddle_model_config.BASE_DIR', empty):
             with self.assertRaisesRegex(FileNotFoundError, 'download_ocr_models'):
                 PaddleModelConfig(None)
-
-
-if __name__ == '__main__':
-    unittest.main()

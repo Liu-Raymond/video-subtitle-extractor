@@ -11,6 +11,8 @@ from build_windows_installer import ROOT, copy
 def main():
     model_root = ROOT / 'backend' / 'models' / 'V6'
     manifest = json.loads((model_root / 'manifest.json').read_text(encoding='utf-8'))
+    if set(manifest) != {'PP-OCRv6_small_det_infer', 'PP-OCRv6_small_rec_infer'}:
+        raise RuntimeError('Core package must contain only PP-OCRv6 small')
     for model, metadata in manifest.items():
         for filename, expected in metadata['files'].items():
             path = model_root / model / filename
@@ -24,6 +26,11 @@ def main():
         raise RuntimeError('Run scripts/validate_extraction.py --mode fast first to create the offline verification sample')
     package = ROOT / 'dist' / 'VideoSubtitleExtractor-Raymond-Core'
     app = package / 'app'
+    staged_models = app / 'backend' / 'models'
+    if staged_models.exists():
+        for model in staged_models.glob('*/*'):
+            if model.is_dir() and (model.parent.name != 'V6' or model.name not in manifest):
+                raise RuntimeError(f'Remove obsolete staging model before building: {model}')
     app.mkdir(parents=True, exist_ok=True)
     for folder in ('backend', 'ui'):
         copy(ROOT / folder, app / folder)
@@ -43,7 +50,7 @@ def main():
     if (package / 'runtime').exists():
         raise RuntimeError('Core package must not contain a bundled runtime')
     (package / 'build-info.json').write_text(json.dumps({
-        'version': '2.3.1', 'variant': 'core', 'runtime_included': False,
+        'version': '2.3.2', 'variant': 'core', 'runtime_included': False,
         'source': 'https://github.com/Liu-Raymond/video-subtitle-extractor',
     }, indent=2), encoding='utf-8')
     compiler = 'C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe'
@@ -55,7 +62,7 @@ def main():
     output.mkdir(exist_ok=True)
     subprocess.run([str(ROOT / '.tools' / 'inno' / 'ISCC.exe'),
                     '/DPackageDir=' + str(package), '/DOutputDir=' + str(output),
-                    '/DOutputBaseName=VideoSubtitleExtractor-Raymond-2.3.1-Core-Setup',
+                    '/DOutputBaseName=VideoSubtitleExtractor-Raymond-2.3.2-Core-Setup',
                     '/DCorePackage=1', str(ROOT / 'packaging' / 'windows' / 'installer.iss')], check=True)
 
 

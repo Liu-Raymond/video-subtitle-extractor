@@ -12,7 +12,7 @@ from qfluentwidgets import (ScrollArea, ExpandLayout, CardWidget, SubtitleLabel,
                            FluentIcon, NavigationWidget, NavigationItemPosition,
                            SettingCardGroup, RangeSettingCard, SwitchSettingCard,
                            HyperlinkCard, PrimaryPushSettingCard, ComboBoxSettingCard, PushSettingCard,
-                           MessageBox, InfoBar)
+                           MessageBox, InfoBar, SettingCard)
 from backend.config import config, tr, VERSION, PROJECT_HOME_URL, PROJECT_ISSUES_URL, PROJECT_RELEASES_URL
 from backend.tools.version_service import VersionService
 from backend.tools.concurrent import TaskExecutor
@@ -103,12 +103,10 @@ class AdvancedSettingInterface(ScrollArea):
         self.runtime_environment.setToolTip(sys.executable)
         self.runtime_environment.clicked.connect(self.choose_runtime_environment)
 
-        self.ocr_model = ComboBoxSettingCard(
-            configItem=config.ocrModel,
+        self.ocr_model = SettingCard(
             icon=FluentIcon.SEARCH,
-            title=tr['Setting']['OcrModel'],
+            title=tr['Setting']['OcrModel'] + ': PP-OCRv6 small',
             content=tr['Setting']['OcrModelDesc'],
-            texts=['PP-OCRv6', 'PP-OCRv5'],
             parent=self.advanced_group,
         )
         

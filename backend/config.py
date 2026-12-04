@@ -5,9 +5,10 @@ from qfluentwidgets import (qconfig, ConfigItem, QConfig, OptionsValidator, Bool
                             EnumSerializer, RangeValidator, RangeConfigItem, ConfigValidator)
 from backend.tools.constant import SubtitleArea, VideoSubFinderDecoder
 import configparser
+from backend.tools.ocr_languages import SUPPORTED_OCR_LANGUAGES
 
 # 项目版本号
-VERSION = "2.3.1"
+VERSION = "2.3.2"
 PROJECT_HOME_URL = "https://github.com/Liu-Raymond/video-subtitle-extractor"
 PROJECT_ISSUES_URL = PROJECT_HOME_URL + "/issues"
 PROJECT_RELEASES_URL = PROJECT_HOME_URL + "/releases"
@@ -48,10 +49,9 @@ class Config(QConfig):
     subtitleSelectionAreas = ConfigItem("Main", "SubtitleSelectionAreas", "0.78,0.99,0.05,0.95")
 
     # 字幕语言设置
-    language = OptionsConfigItem("Main", "Language", "ch", OptionsValidator([name for name in tr["Language"]]))
+    language = OptionsConfigItem("Main", "Language", "ch", OptionsValidator(list(SUPPORTED_OCR_LANGUAGES)))
     # 识别模式设置
     mode = OptionsConfigItem("Main", "Mode", "fast",  OptionsValidator(["auto", "fast", "accurate"]))
-    ocrModel = OptionsConfigItem("Main", "OcrModel", "v6", OptionsValidator(["v6", "v5"]))
     # 是否生成TXT文本字幕
     generateTxt = ConfigItem("Main", "GenerateTxt", False, BoolValidator())
     # 每张图中同时识别6个文本框中的文本，GPU显存越大，该数值可以设置越大
@@ -106,6 +106,7 @@ qconfig.load(CONFIG_FILE, config)
 tr = configparser.ConfigParser()
 
 TRANSLATION_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'interface', f"{config.interface.value}.ini")
+tr.read(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'interface', 'en.ini'), encoding='utf-8')
 tr.read(TRANSLATION_FILE, encoding='utf-8')
 
 # 项目的base目录
