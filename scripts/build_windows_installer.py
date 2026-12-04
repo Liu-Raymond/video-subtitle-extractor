@@ -9,8 +9,10 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
+VERSION = re.search(r'^VERSION = "([^"]+)"', (ROOT / 'backend' / 'config.py').read_text(encoding='utf-8'), re.M).group(1)
 
 
 def ignore(path, names):

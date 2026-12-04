@@ -7,21 +7,31 @@
 #ifndef OutputDir
   #error OutputDir is required
 #endif
+#ifndef AppVersionNumber
+  #define AppVersionNumber "2.3.3"
+#endif
 
 [Setup]
+#ifdef CpuPackage
+AppId={{54FB6F98-8509-4EF0-B7FC-C849428C9865}
+AppName=Video Subtitle Extractor Raymond CPU
+DefaultDirName={localappdata}\Programs\Video Subtitle Extractor Raymond CPU
+DefaultGroupName=Video Subtitle Extractor Raymond CPU
+#else
 AppId={{12D0A37A-358E-4579-A0B4-A842846BC592}
+DefaultDirName={localappdata}\Programs\Video Subtitle Extractor Raymond
+DefaultGroupName=Video Subtitle Extractor Raymond
 #ifdef CorePackage
 AppName=Video Subtitle Extractor Raymond Core
 #else
 AppName=Video Subtitle Extractor Raymond
 #endif
-AppVersion=2.3.2
+#endif
+AppVersion={#AppVersionNumber}
 AppPublisher=Liu-Raymond
 AppPublisherURL=https://github.com/Liu-Raymond/video-subtitle-extractor
 AppSupportURL=https://github.com/Liu-Raymond/video-subtitle-extractor/issues
 AppUpdatesURL=https://github.com/Liu-Raymond/video-subtitle-extractor/releases
-DefaultDirName={localappdata}\Programs\Video Subtitle Extractor Raymond
-DefaultGroupName=Video Subtitle Extractor Raymond
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible

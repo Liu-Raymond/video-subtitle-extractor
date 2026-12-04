@@ -20,6 +20,10 @@ def main():
     import paddle
     import pysrt
 
+    if os.environ.get('VSE_BUNDLED_CPU') == '1':
+        assert not paddle.is_compiled_with_cuda(), 'CPU edition unexpectedly uses a GPU Paddle runtime'
+        cpu_test = True
+
     data = Path(os.environ['VSE_DATA_HOME'])
     config.checkUpdateOnStartup.value = False
     config.cropToSelection.value = True
@@ -50,6 +54,7 @@ def main():
     subtitles = pysrt.open(extractor.subtitle_output_path, encoding='utf-8')
     assert len(subtitles) >= 3, 'Packaged extraction produced incomplete subtitles'
     result = {'version': VERSION, 'python': sys.executable, 'paddle': paddle.__version__,
+              'paddle_compiled_with_cuda': paddle.is_compiled_with_cuda(),
               'model_generation': extractor.model_config.MODEL_VERSION,
               'detection_model': extractor.model_config.DET_MODEL_NAME,
               'recognition_model': extractor.model_config.REC_MODEL_NAME,

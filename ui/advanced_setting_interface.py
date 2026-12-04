@@ -102,6 +102,9 @@ class AdvancedSettingInterface(ScrollArea):
         )
         self.runtime_environment.setToolTip(sys.executable)
         self.runtime_environment.clicked.connect(self.choose_runtime_environment)
+        if os.environ.get('VSE_BUNDLED_CPU') == '1':
+            self.runtime_environment.setEnabled(False)
+            self.runtime_environment.setContent(tr['Setting']['BundledCpuRuntime'])
 
         self.ocr_model = SettingCard(
             icon=FluentIcon.SEARCH,

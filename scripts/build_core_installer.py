@@ -5,10 +5,10 @@ from pathlib import Path
 import shutil
 import subprocess
 
-from build_windows_installer import ROOT, copy
+from build_windows_installer import ROOT, VERSION, copy
 
 
-def main():
+def main(stage_only=False):
     model_root = ROOT / 'backend' / 'models' / 'V6'
     manifest = json.loads((model_root / 'manifest.json').read_text(encoding='utf-8'))
     if set(manifest) != {'PP-OCRv6_small_det_infer', 'PP-OCRv6_small_rec_infer'}:
@@ -50,19 +50,25 @@ def main():
     if (package / 'runtime').exists():
         raise RuntimeError('Core package must not contain a bundled runtime')
     (package / 'build-info.json').write_text(json.dumps({
-        'version': '2.3.2', 'variant': 'core', 'runtime_included': False,
+        'version': VERSION, 'variant': 'gpu-core', 'runtime_included': False,
         'source': 'https://github.com/Liu-Raymond/video-subtitle-extractor',
     }, indent=2), encoding='utf-8')
+    shutil.copy2(ROOT / 'docs' / 'GPU_SETUP.md', package / 'README_GPU.md')
+    shutil.copy2(ROOT / 'requirements-windows-gpu-lock.txt', package / 'requirements-windows-gpu-lock.txt')
     compiler = 'C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe'
     subprocess.run([compiler, '/nologo', '/codepage:65001', '/target:winexe', '/platform:x64',
                     '/reference:System.Windows.Forms.dll', '/win32icon:' + str(ROOT / 'design' / 'vse.ico'),
                     '/out:' + str(package / 'VideoSubtitleExtractor-Raymond.exe'),
                     str(ROOT / 'packaging' / 'windows' / 'Launcher.cs')], check=True)
+    shutil.copy2(package / 'VideoSubtitleExtractor-Raymond.exe', ROOT / 'VideoSubtitleExtractor-Raymond.exe')
+    if stage_only:
+        return package
     output = ROOT / 'installer_output_core'
     output.mkdir(exist_ok=True)
     subprocess.run([str(ROOT / '.tools' / 'inno' / 'ISCC.exe'),
                     '/DPackageDir=' + str(package), '/DOutputDir=' + str(output),
-                    '/DOutputBaseName=VideoSubtitleExtractor-Raymond-2.3.2-Core-Setup',
+                    '/DOutputBaseName=VideoSubtitleExtractor-Raymond-' + VERSION + '-GPU-Core-Setup',
+                    '/DAppVersionNumber=' + VERSION,
                     '/DCorePackage=1', str(ROOT / 'packaging' / 'windows' / 'installer.iss')], check=True)
 
 

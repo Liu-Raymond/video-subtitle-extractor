@@ -374,4 +374,6 @@ $RECYCLE.BIN/
 /.claude/
 /installer_output/
 /installer_output_core/
+/runtime/
+/VideoSubtitleExtractor-Raymond.exe
 /entitlements.plist

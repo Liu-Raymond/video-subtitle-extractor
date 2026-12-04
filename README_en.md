@@ -1,9 +1,12 @@
 [简体中文](README.md) | English
 
-This fork's v2.3.2 core installer uses only **PP-OCRv6 small** for detection and recognition
-in every extraction mode. Models total about 30 MiB; the installer is about 115 MiB.
-It reuses an external compatible Python/Paddle environment and does not bundle GPU runtimes.
+This fork's v2.3.3 offers a **CPU complete installer** (about 480 MiB, bundled Python and CPU Paddle)
+and a **GPU core installer** (about 115 MiB, requires a compatible external GPU environment).
+Both use only **PP-OCRv6 small**; models total about 30 MiB.
+See [GPU setup instructions](docs/GPU_SETUP.md) for exact versions, installation and computation checks.
+The GPU installer also includes these instructions and the pinned requirements file.
 Upgrading removes obsolete v5 and v6 medium models from the application directory.
+For local development, launch the root EXE or `start-gpu.cmd` with the root `runtime` environment; no separate application installation is needed.
 
 <p align="center"><img src="https://github.com/YaoFANGUK/video-subtitle-extractor/raw/main/design/icon_1024.png" alt="VSE Logo" width="128"/></p>
 

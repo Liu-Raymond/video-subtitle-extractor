@@ -8,7 +8,7 @@ import configparser
 from backend.tools.ocr_languages import SUPPORTED_OCR_LANGUAGES
 
 # 项目版本号
-VERSION = "2.3.2"
+VERSION = "2.3.3"
 PROJECT_HOME_URL = "https://github.com/Liu-Raymond/video-subtitle-extractor"
 PROJECT_ISSUES_URL = PROJECT_HOME_URL + "/issues"
 PROJECT_RELEASES_URL = PROJECT_HOME_URL + "/releases"
@@ -16,7 +16,7 @@ PROJECT_UPDATE_URLS = [
     "https://api.github.com/repos/Liu-Raymond/video-subtitle-extractor/releases/latest",
 ] 
 # 硬件加速选项开关
-HARDWARD_ACCELERATION_OPTION = True
+HARDWARD_ACCELERATION_OPTION = os.environ.get('VSE_BUNDLED_CPU') != '1'
 
 # 读取界面语言配置
 tr = configparser.ConfigParser()
@@ -101,6 +101,8 @@ class Config(QConfig):
 CONFIG_FILE = os.path.join(os.environ.get('VSE_DATA_HOME', '.'), 'config', 'config.json')
 config = Config()
 qconfig.load(CONFIG_FILE, config)
+if not HARDWARD_ACCELERATION_OPTION:
+    config.hardwareAcceleration.value = False
 
 # 读取界面语言配置
 tr = configparser.ConfigParser()
