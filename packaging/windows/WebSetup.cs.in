@@ -1,0 +1,106 @@
+using System;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Net;
+using System.Security.Cryptography;
+using System.Threading;
+using System.Windows.Forms;
+
+[assembly: System.Reflection.AssemblyVersion("2.3.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.3.0.0")]
+internal static class WebSetup {
+    static readonly string FileName = "VideoSubtitleExtractor-Raymond-2.3.0-GPU-Setup.exe";
+    static readonly string InstallerHash = "@INSTALLER_HASH@";
+    static readonly string[] Parts = { @PART_NAMES@ };
+    static readonly string[] Hashes = { @PART_HASHES@ };
+    static readonly long[] Sizes = { @PART_SIZES@ };
+    const string BaseUrl = "https://github.com/Liu-Raymond/video-subtitle-extractor/releases/download/v2.3.0/";
+    static string Cache {
+        get { return Environment.GetEnvironmentVariable("VSE_DOWNLOAD_CACHE") ?? Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "VideoSubtitleExtractor-Raymond", "downloads", "2.3.0"); }
+    }
+    static string Hash(string path) {
+        using (var input = File.OpenRead(path)) using (var sha = SHA256.Create())
+            return BitConverter.ToString(sha.ComputeHash(input)).Replace("-", "").ToLowerInvariant();
+    }
+    static string Prepare(Action<int,string> progress) {
+        Directory.CreateDirectory(Cache);
+        string installer = Path.Combine(Cache, FileName);
+        if (File.Exists(installer) && Hash(installer) == InstallerHash) return installer;
+        long total = 0, complete = 0;
+        foreach (long size in Sizes) total += size;
+        ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+        byte[] buffer = new byte[1024 * 1024];
+        for (int i = 0; i < Parts.Length; i++) {
+            string path = Path.Combine(Cache, Parts[i]);
+            if (File.Exists(path) && new FileInfo(path).Length == Sizes[i] && Hash(path) == Hashes[i]) {
+                complete += Sizes[i]; continue;
+            }
+            Exception last = null;
+            for (int attempt = 0; attempt < 4; attempt++) {
+                try {
+                    long offset = File.Exists(path) ? new FileInfo(path).Length : 0;
+                    if (offset >= Sizes[i]) { File.Delete(path); offset = 0; }
+                    var request = (HttpWebRequest)WebRequest.Create(BaseUrl + Parts[i]);
+                    request.UserAgent = "VSE-Raymond-Setup/2.3.0";
+                    request.Timeout = 30000; request.ReadWriteTimeout = 60000;
+                    if (offset > 0) request.AddRange(offset);
+                    using (var response = (HttpWebResponse)request.GetResponse()) {
+                        if (offset > 0 && response.StatusCode != HttpStatusCode.PartialContent) offset = 0;
+                        using (var output = new FileStream(path, offset > 0 ? FileMode.Append : FileMode.Create))
+                        using (var input = response.GetResponseStream()) {
+                            int count; var timer = Stopwatch.StartNew();
+                            while ((count = input.Read(buffer, 0, buffer.Length)) > 0) {
+                                output.Write(buffer, 0, count); offset += count;
+                                if (offset > Sizes[i]) throw new InvalidDataException("Downloaded data is larger than expected");
+                                if (timer.ElapsedMilliseconds > 150) {
+                                    progress((int)((complete + offset) * 95.0 / total), "正在下载 GPU 安装数据（支持断点续传）…"); timer.Restart();
+                                }
+                            }
+                        }
+                    }
+                    if (new FileInfo(path).Length != Sizes[i] || Hash(path) != Hashes[i]) {
+                        File.Delete(path); throw new InvalidDataException("SHA256 verification failed");
+                    }
+                    last = null; break;
+                } catch (Exception error) { last = error; Thread.Sleep(1000); }
+            }
+            if (last != null) throw last;
+            complete += Sizes[i];
+        }
+        progress(96, "正在合并并校验安装包…");
+        using (var output = File.Create(installer)) {
+            foreach (string name in Parts) using (var input = File.OpenRead(Path.Combine(Cache, name))) input.CopyTo(output);
+        }
+        if (Hash(installer) != InstallerHash) throw new InvalidDataException("Installer SHA256 verification failed");
+        foreach (string name in Parts) File.Delete(Path.Combine(Cache, name));
+        progress(100, "校验完成，正在启动安装程序…");
+        return installer;
+    }
+    [STAThread] static int Main(string[] args) {
+        if (args.Length > 0 && args[0] == "--verify-only") {
+            try { Prepare((p,s) => {}); return 0; } catch { return 1; }
+        }
+        Application.EnableVisualStyles();
+        var form = new Form { Text = "视频字幕提取器 Raymond 2.3.0 安装", Width = 580, Height = 180,
+            StartPosition = FormStartPosition.CenterScreen, FormBorderStyle = FormBorderStyle.FixedDialog,
+            MaximizeBox = false, MinimizeBox = true };
+        var label = new Label { Left = 20, Top = 20, Width = 530, Height = 40, Text = "正在准备 GPU 安装包，请保持网络连接…" };
+        var bar = new ProgressBar { Left = 20, Top = 70, Width = 530, Height = 24 };
+        form.Controls.Add(label); form.Controls.Add(bar);
+        var worker = new BackgroundWorker { WorkerReportsProgress = true };
+        worker.DoWork += (s,e) => e.Result = Prepare((p,text) => worker.ReportProgress(p,text));
+        worker.ProgressChanged += (s,e) => { bar.Value = Math.Min(100,e.ProgressPercentage); label.Text = (string)e.UserState; };
+        worker.RunWorkerCompleted += (s,e) => {
+            if (e.Error != null) MessageBox.Show("下载未完成，可重新打开本程序继续下载。\n" + e.Error.Message,
+                "安装包下载", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            else Process.Start(new ProcessStartInfo((string)e.Result) { UseShellExecute = true });
+            form.Close();
+        };
+        form.Shown += (s,e) => worker.RunWorkerAsync();
+        Application.Run(form);
+        return 0;
+    }
+}

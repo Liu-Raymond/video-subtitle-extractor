@@ -3,7 +3,9 @@
 ## 此 fork 的 Windows 修复与启动
 
 安装版在本 fork 的 [Releases](https://github.com/Liu-Raymond/video-subtitle-extractor/releases) 发布。
-`VideoSubtitleExtractor-Raymond-2.3.0-GPU-Setup.exe` 自带 Python 3.12、模型及 CUDA 12.9 运行库，
+下载 `VideoSubtitleExtractor-Raymond-2.3.0-GPU-WebSetup.exe`，运行后会自动下载并校验安装数据（支持断点续传）。
+完整 GPU 离线安装包超过 GitHub 单文件 2 GiB 限制，因此 Releases 同时保留两份配套数据文件，在线安装器会自动处理。
+本地完整的 `VideoSubtitleExtractor-Raymond-2.3.0-GPU-Setup.exe` 自带 Python 3.12、模型及 CUDA 12.9 运行库，
 安装后可直接启动，无需另外安装 Python、Paddle 或 CUDA Toolkit；仍需可用的 NVIDIA 显卡驱动。
 关闭硬件加速可使用 CPU。配置、缓存和日志保存在 `%LOCALAPPDATA%\VideoSubtitleExtractor-Raymond`，
 与程序目录分开，卸载程序不会删除这些用户数据。
@@ -59,6 +61,8 @@ Windows 安装包构建使用 `scripts/build_windows_installer.py`，从已验�
 先用 `--stage-only` 生成 `dist/VideoSubtitleExtractor-Raymond`，运行其中的 EXE 加 `--verify`
 验证完整 GUI、GPU OCR 和非空 SRT，再用 `--skip-stage` 生成 `installer_output/` 下的安装包。
 原有 QPT 工作流保留为手动触发，避免推送修复源码时自动发布旧构建目标。
+`scripts/prepare_github_release.py` 生成小型在线安装器和可上传的配套数据；
+`scripts/test_web_setup.py` 在本地 HTTP 服务验证下载、断点续传、损坏缓存恢复和 SHA256 合并校验。
 
 <p align="center"><img src="https://github.com/YaoFANGUK/video-subtitle-extractor/raw/main/design/icon_1024.png" alt="VSE Logo" width="128"/></p>
 
