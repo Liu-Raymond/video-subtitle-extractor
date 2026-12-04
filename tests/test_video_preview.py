@@ -106,6 +106,24 @@ class PreviewTests(unittest.TestCase):
             config.cropToSelection.value = old
             panel.close()
 
+    def test_runtime_selector_saves_shared_interpreter_for_next_launch(self):
+        import sys
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        from ui.advanced_setting_interface import AdvancedSettingInterface
+        with tempfile.TemporaryDirectory() as temp:
+            panel = AdvancedSettingInterface()
+            try:
+                with patch.dict(os.environ, {'VSE_DATA_HOME': temp}), \
+                     patch('ui.advanced_setting_interface.QFileDialog.getOpenFileName', return_value=(sys.executable, '')), \
+                     patch('ui.advanced_setting_interface.subprocess.run', return_value=SimpleNamespace(returncode=0, stdout='{}', stderr='')), \
+                     patch('ui.advanced_setting_interface.InfoBar.success') as notice:
+                    panel.choose_runtime_environment()
+                self.assertEqual((Path(temp) / 'config' / 'runtime-path.txt').read_text(encoding='utf-8'), sys.executable)
+                notice.assert_called_once()
+            finally:
+                panel.close()
+
 
 if __name__ == '__main__':
     unittest.main()

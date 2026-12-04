@@ -1,5 +1,6 @@
 """Split the offline installer below GitHub's 2 GiB asset limit and build WebSetup."""
 import hashlib
+import argparse
 import json
 from pathlib import Path
 import subprocess
@@ -9,8 +10,13 @@ OUTPUT = ROOT / 'installer_output'
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--part-size-mib', type=int, default=None)
+    args = parser.parse_args()
     installer = OUTPUT / 'VideoSubtitleExtractor-Raymond-2.3.0-GPU-Setup.exe'
-    part_size = 1_900_000_000
+    part_size = args.part_size_mib * 1024 * 1024 if args.part_size_mib else 1_900_000_000
+    if not 1024 * 1024 <= part_size < 2 * 1024**3:
+        raise ValueError('Release part size must be between 1 MiB and 2 GiB')
     installer_hash = hashlib.sha256()
     parts = []
     with installer.open('rb') as source:

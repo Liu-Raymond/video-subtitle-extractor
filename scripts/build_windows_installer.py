@@ -59,7 +59,8 @@ def main():
         for name in ('gui.py', 'LICENSE', 'README.md'):
             shutil.copy2(ROOT / name, app / name)
         (app / 'scripts').mkdir(exist_ok=True)
-        shutil.copy2(ROOT / 'scripts' / 'verify_installed.py', app / 'scripts' / 'verify_installed.py')
+        for name in ('verify_installed.py', 'check_runtime.py'):
+            shutil.copy2(ROOT / 'scripts' / name, app / 'scripts' / name)
         (app / 'test').mkdir(exist_ok=True)
         sample = ROOT / 'validation-output' / 'sample-fast.mp4'
         if not sample.exists():
@@ -75,7 +76,7 @@ def main():
                     'data_directory': '%LOCALAPPDATA%/VideoSubtitleExtractor-Raymond'}
         (package / 'build-info.json').write_text(json.dumps(metadata, indent=2), encoding='utf-8')
     compiler = Path('C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe')
-    subprocess.run([str(compiler), '/nologo', '/target:winexe', '/platform:x64',
+    subprocess.run([str(compiler), '/nologo', '/codepage:65001', '/target:winexe', '/platform:x64',
                     '/reference:System.Windows.Forms.dll',
                     '/win32icon:' + str(ROOT / 'design' / 'vse.ico'),
                     '/out:' + str(package / 'VideoSubtitleExtractor-Raymond.exe'),

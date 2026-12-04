@@ -3,12 +3,16 @@
 ## 此 fork 的 Windows 修复与启动
 
 安装版在本 fork 的 [Releases](https://github.com/Liu-Raymond/video-subtitle-extractor/releases) 发布。
-下载 `VideoSubtitleExtractor-Raymond-2.3.0-GPU-WebSetup.exe`，运行后会自动下载并校验安装数据（支持断点续传）。
-完整 GPU 离线安装包超过 GitHub 单文件 2 GiB 限制，因此 Releases 同时保留两份配套数据文件，在线安装器会自动处理。
-本地完整的 `VideoSubtitleExtractor-Raymond-2.3.0-GPU-Setup.exe` 自带 Python 3.12、模型及 CUDA 12.9 运行库，
-安装后可直接启动，无需另外安装 Python、Paddle 或 CUDA Toolkit；仍需可用的 NVIDIA 显卡驱动。
-关闭硬件加速可使用 CPU。配置、缓存和日志保存在 `%LOCALAPPDATA%\VideoSubtitleExtractor-Raymond`，
-与程序目录分开，卸载程序不会删除这些用户数据。
+默认发布 `VideoSubtitleExtractor-Raymond-2.3.0-Core-Setup.exe`，约 308 MiB，包含程序、识别模型和关键帧提取工具。
+Python、Paddle、Qt 和大型 GPU 识别运行库使用外部兼容环境，不会随每次软件安装重复打包，也不会自动下载。
+
+首次启动时选择已有环境中的 `python.exe`；之后可在“高级设置 → 识别运行环境”中更换，重启生效。
+选择结果保存在 `%LOCALAPPDATA%\VideoSubtitleExtractor-Raymond\config\runtime-path.txt`。
+多个版本兼容的软件可以共用同一个环境。不同软件自带的 CUDA/cuDNN 版本不能仅凭文件名相同就互相替换。
+本版本已验证 Python 3.12、Paddle GPU 3.3.0、PaddleOCR 3.4.1、CUDA 12.9，完整依赖见 `requirements-windows-gpu-lock.txt`。
+
+配置、缓存和日志保存在 `%LOCALAPPDATA%\VideoSubtitleExtractor-Raymond`，与程序和共享环境分开。
+卸载本体不会删除共享环境或用户数据。
 
 本地开发版修复了 OCR 进度提前到达约 94%、OCR 线程异常后队列永久等待、
 VideoSubFinder 路径带空格及输出管道阻塞、最后一批字幕帧漏处理的问题。
@@ -24,45 +28,30 @@ GUI 支持将一个或多个本地视频拖入预览区或任务列表；运行�
 框选时请在文字周围留少量边距，避免切掉笔画；关闭该开关可恢复全帧识别后按选区过滤。
 “未框选时的识别范围”中的全屏／上半／下半只在没有自定义字幕框时生效。
 
-Windows NVIDIA GPU 开发环境使用 Python 3.12：
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-gpu-cu129.txt
-.\start-gpu.cmd
-```
-
-如果这个虚拟环境已经装过 CPU 版，先执行
-`.\.venv\Scripts\python.exe -m pip uninstall -y paddlepaddle`，再安装 GPU 依赖。
-CPU 环境仍使用 `requirements.txt`；两种 Paddle 包不要同时安装。
-本地 `.venv` 已准备好时，直接双击 `start-gpu.cmd` 即可，不需要覆盖原安装版。
-CUDA 包的安装方式参考 [Paddle 官方 Windows 文档](https://github.com/PaddlePaddle/docs/blob/develop/docs/install/pip/windows-pip.md)。
+开发时也可以复用已配置的环境，双击 `start-gpu.cmd` 会优先使用本地 `.venv`，没有时读取上述共享环境配置。
+只有确实没有兼容环境时，才需要创建一次 Python 3.12 环境并安装 `requirements-gpu-cu129.txt`。
+CPU 环境使用 `requirements.txt`；同一个环境不要同时安装 CPU 和 GPU 两种 Paddle 包。
 
 PaddleOCR 3.x 在此实现中使用 Paddle 后端；检测到 DirectML/ONNX provider
 不代表 OCR 已使用 GPU。VideoSubFinder 的关键帧检测使用 CPU，OCR 可独立使用 NVIDIA GPU。
 
 2026-12-04 已在 Windows、RTX 5070 Ti、Paddle 3.3.0 / CUDA 12.9 上验证快速、自动和精确模式，
-三种模式均从仓库中文测试视频的前 6 秒生成 3 条非空字幕，26 项回归测试通过。
+三种模式均从仓库中文测试视频的前 6 秒生成 3 条非空字幕，27 项回归测试通过。
 CPU 单帧识别也已验证。短片段测试包含模型冷启动，不能用于推算长视频速度；
-原先出现问题的长视频尚需实际复测。新增 CUDA 12.9 手动打包工作流，尚未验证安装包构建。
+原先出现问题的长视频尚需实际复测。本体包已通过安装、共享环境 GPU 识别和卸载验证。
 
-开发验证命令：
+复用现有环境进行开发验证和本体打包：
 
 ```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-.\.venv\Scripts\python.exe scripts\validate_extraction.py --mode fast
-.\.venv\Scripts\python.exe scripts\validate_extraction.py --mode auto
+$Python = Get-Content "$env:LOCALAPPDATA\VideoSubtitleExtractor-Raymond\config\runtime-path.txt"
+& $Python -m unittest discover -s tests -v
+& $Python scripts/check_runtime.py
+& $Python scripts/validate_extraction.py --mode fast
+& $Python scripts/build_core_installer.py
 ```
 
-后两条命令使用仓库自带视频，输出测试字幕和进度数据到 `validation-output/`。
-
-Windows 安装包构建使用 `scripts/build_windows_installer.py`，从已验证的 `.venv` 复制私有运行环境，
-用系统 .NET Framework 编译小型原生启动器，再调用便携模式的 Inno Setup 7（`.tools/inno/ISCC.exe`）。
-先用 `--stage-only` 生成 `dist/VideoSubtitleExtractor-Raymond`，运行其中的 EXE 加 `--verify`
-验证完整 GUI、GPU OCR 和非空 SRT，再用 `--skip-stage` 生成 `installer_output/` 下的安装包。
-原有 QPT 工作流保留为手动触发，避免推送修复源码时自动发布旧构建目标。
-`scripts/prepare_github_release.py` 生成小型在线安装器和可上传的配套数据；
-`scripts/test_web_setup.py` 在本地 HTTP 服务验证下载、断点续传、损坏缓存恢复和 SHA256 合并校验。
+本体包输出到 `installer_output_core/`。构建使用系统 .NET Framework 编译启动器，
+并调用便携版 Inno Setup 7（`.tools/inno/ISCC.exe`）。不需要把共享环境再复制进安装包。
 
 <p align="center"><img src="https://github.com/YaoFANGUK/video-subtitle-extractor/raw/main/design/icon_1024.png" alt="VSE Logo" width="128"/></p>
 

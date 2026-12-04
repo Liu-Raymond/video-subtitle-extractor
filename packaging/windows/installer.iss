@@ -1,13 +1,20 @@
 #ifndef PackageDir
   #error PackageDir is required
 #endif
+#ifndef OutputBaseName
+  #define OutputBaseName "VideoSubtitleExtractor-Raymond-2.3.0-GPU-Setup"
+#endif
 #ifndef OutputDir
   #error OutputDir is required
 #endif
 
 [Setup]
 AppId={{12D0A37A-358E-4579-A0B4-A842846BC592}
+#ifdef CorePackage
+AppName=Video Subtitle Extractor Raymond Core
+#else
 AppName=Video Subtitle Extractor Raymond
+#endif
 AppVersion=2.3.0
 AppPublisher=Liu-Raymond
 AppPublisherURL=https://github.com/Liu-Raymond/video-subtitle-extractor
@@ -20,12 +27,11 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 OutputDir={#OutputDir}
-OutputBaseFilename=VideoSubtitleExtractor-Raymond-2.3.0-GPU-Setup
+OutputBaseFilename={#OutputBaseName}
 SetupIconFile={#PackageDir}\app\design\vse.ico
 UninstallDisplayIcon={app}\VideoSubtitleExtractor-Raymond.exe
 Compression=lzma2/fast
 SolidCompression=yes
-LZMAUseSeparateProcess=yes
 WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no

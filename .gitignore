@@ -370,4 +370,5 @@ $RECYCLE.BIN/
 /config/config.json
 /.claude/
 /installer_output/
+/installer_output_core/
 /entitlements.plist

@@ -2,6 +2,9 @@
 @desc: 高级设置页面
 """
 import sys
+import os
+from pathlib import Path
+import subprocess
 
 from PySide6 import QtWidgets, QtCore, QtGui
 from PySide6.QtWidgets import QFileDialog
@@ -9,7 +12,7 @@ from qfluentwidgets import (ScrollArea, ExpandLayout, CardWidget, SubtitleLabel,
                            FluentIcon, NavigationWidget, NavigationItemPosition,
                            SettingCardGroup, RangeSettingCard, SwitchSettingCard,
                            HyperlinkCard, PrimaryPushSettingCard, ComboBoxSettingCard, PushSettingCard,
-                           MessageBox)
+                           MessageBox, InfoBar)
 from backend.config import config, tr, VERSION, PROJECT_HOME_URL, PROJECT_ISSUES_URL, PROJECT_RELEASES_URL
 from backend.tools.version_service import VersionService
 from backend.tools.concurrent import TaskExecutor
@@ -44,6 +47,7 @@ class AdvancedSettingInterface(ScrollArea):
         self.setup_layout()
 
     def setup_layout(self):
+        self.advanced_group.addSettingCard(self.runtime_environment)
         self.advanced_group.addSettingCard(self.rec_batch_number)
         self.advanced_group.addSettingCard(self.max_batch_size)
         self.advanced_group.addSettingCard(self.crop_to_selection)
@@ -87,6 +91,16 @@ class AdvancedSettingInterface(ScrollArea):
         self.dev_group = SettingCardGroup(tr["Setting"]["DevSetting"], self.scrollWidget)
         # 关于设置组  
         self.about_group = SettingCardGroup(tr["Setting"]["AboutSetting"], self.scrollWidget)
+
+        self.runtime_environment = PushSettingCard(
+            text=tr['Setting'].get('ChooseRuntime', 'Choose Python'),
+            icon=FluentIcon.FOLDER,
+            title=tr['Setting'].get('RuntimeEnvironment', 'Recognition environment'),
+            content=tr['Setting'].get('RuntimeEnvironmentDesc', 'Reuse an existing environment. Restart after changing it.'),
+            parent=self.advanced_group,
+        )
+        self.runtime_environment.setToolTip(sys.executable)
+        self.runtime_environment.clicked.connect(self.choose_runtime_environment)
         
         # 每张图中同时识别的文本框数量
         self.rec_batch_number = RangeSettingCard(
@@ -270,6 +284,32 @@ class AdvancedSettingInterface(ScrollArea):
             content=tr["Setting"]["ProjectLinkDesc"],
             parent=self.about_group
         )
+
+    def choose_runtime_environment(self):
+        path, _ = QFileDialog.getOpenFileName(self, tr['Setting'].get('ChooseRuntime', 'Choose Python'),
+                                             sys.executable, 'Python (python.exe pythonw.exe)')
+        if not path:
+            return
+        script = Path(__file__).resolve().parents[1] / 'scripts' / 'check_runtime.py'
+        env = dict(os.environ)
+        env.pop('PYTHONHOME', None)
+        env.pop('PYTHONPATH', None)
+        try:
+            kwargs = {'creationflags': subprocess.CREATE_NO_WINDOW} if sys.platform == 'win32' else {}
+            result = subprocess.run([path, str(script)], capture_output=True, text=True,
+                                    encoding='utf-8', errors='replace', timeout=15, env=env, **kwargs)
+            if result.returncode:
+                raise RuntimeError(result.stdout or result.stderr)
+            data = Path(os.environ.get('VSE_DATA_HOME') or
+                        str(Path(os.environ.get('LOCALAPPDATA', Path.home() / 'AppData' / 'Local')) / 'VideoSubtitleExtractor-Raymond'))
+            profile = data / 'config' / 'runtime-path.txt'
+            profile.parent.mkdir(parents=True, exist_ok=True)
+            profile.write_text(path, encoding='utf-8')
+            InfoBar.success(title=tr['Setting'].get('RuntimeSaved', 'Environment saved'),
+                            content=tr['Setting'].get('RuntimeRestart', 'Restart the application to use this environment.'),
+                            parent=self.window())
+        except Exception as error:
+            self.show_message_box(tr['Setting'].get('RuntimeInvalid', 'Incompatible environment'), str(error))
 
     def show_message_box(self, title: str, content: str, showYesButton=False, yesSlot=None):
         """ show message box """
