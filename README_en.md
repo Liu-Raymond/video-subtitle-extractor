@@ -240,6 +240,3 @@ Solution: Install the appropriate CUDA and cuDNN versions based on your GPU mode
 #### 2. 7z file extraction error
 
 Solution: Upgrade 7-Zip to the latest version.
-
-## Sponsor
-<img src="https://github.com/YaoFANGUK/video-subtitle-extractor/raw/main/design/sponsor.png" width="600">
