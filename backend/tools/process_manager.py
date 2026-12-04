@@ -69,19 +69,12 @@ class ProcessManager:
         return False
     
     def terminate_all(self):
-        """并发终止所有管理的进程"""
-        with concurrent.futures.ThreadPoolExecutor() as executor:
-            futures = []
-            for process_id, process in list(self.processes.items()):
-                if isinstance(process, int):
-                    futures.append(executor.submit(self.terminate_by_pid, process))
-                else:
-                    futures.append(executor.submit(self.terminate_by_process, process))
-            
-            # 等待所有终止操作完成
-            concurrent.futures.wait(futures)
-        
-        # 清空进程字典
+        """Also works during atexit, when Python cannot start new threads."""
+        for process in list(self.processes.values()):
+            if isinstance(process, int):
+                self.terminate_by_pid(process)
+            else:
+                self.terminate_by_process(process)
         self.processes.clear()
     
     def terminate_by_process(self, process):
@@ -91,6 +84,8 @@ class ProcessManager:
             print(f"Terminating process: pid: {process.pid}")
             if hasattr(process, 'poll') and process.poll() is not None:
                 # 进程已经结束，直接返回
+                return
+            if hasattr(process, 'is_alive') and not process.is_alive():
                 return
                 
             # 进程还在运行

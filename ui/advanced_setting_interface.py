@@ -46,6 +46,7 @@ class AdvancedSettingInterface(ScrollArea):
     def setup_layout(self):
         self.advanced_group.addSettingCard(self.rec_batch_number)
         self.advanced_group.addSettingCard(self.max_batch_size)
+        self.advanced_group.addSettingCard(self.crop_to_selection)
         self.advanced_group.addSettingCard(self.subtitle_area)
         self.advanced_group.addSettingCard(self.extract_frequency)
         self.advanced_group.addSettingCard(self.tolerant_pixel_y)
@@ -104,6 +105,13 @@ class AdvancedSettingInterface(ScrollArea):
             parent=self.advanced_group
         )
         # 字幕出现区域
+        self.crop_to_selection = SwitchSettingCard(
+            configItem=config.cropToSelection,
+            icon=FluentIcon.VIEW,
+            title=tr["Setting"]["CropToSelection"],
+            content=tr["Setting"]["CropToSelectionDesc"],
+            parent=self.advanced_group,
+        )
         self.subtitle_area = ComboBoxSettingCard(
             configItem=config.subtitleArea,
             icon=FluentIcon.VIEW,

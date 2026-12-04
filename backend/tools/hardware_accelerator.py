@@ -24,12 +24,15 @@ class HardwareAccelerator:
         self.check_onnx()
 
     def check_paddle(self):
-        # 如果paddlepaddle编译了gpu的版本
-        if paddle.is_compiled_with_cuda():
-        # 查看是否有可用的gpu
-            if len(paddle.static.cuda_places()) > 0:
-                # 如果有GPU则使用GPU
+        self.__cuda = False
+        try:
+            if paddle.is_compiled_with_cuda() and paddle.device.cuda.device_count() > 0:
                 self.__cuda = True
+                print(f'Paddle {paddle.__version__}: GPU enabled (CUDA {paddle.version.cuda()})')
+            else:
+                print(f'Paddle {paddle.__version__}: CPU runtime; GPU OCR requires paddlepaddle-gpu')
+        except Exception as error:
+            print(f'Paddle GPU unavailable: {error}')
 
     def check_onnx(self):
         if self.__cuda:
@@ -62,7 +65,8 @@ class HardwareAccelerator:
     def has_accelerator(self):
         if not self.__enabled:
             return False
-        return self.__cuda or len(self.__onnx_providers) > 0
+        # The PaddleOCR 3.x pipeline below only executes through Paddle.
+        return self.__cuda
 
     @property
     def accelerator_name(self):
@@ -70,10 +74,7 @@ class HardwareAccelerator:
             return "CPU"
         if self.__cuda:
             return "GPU"
-        elif len(self.__onnx_providers) > 0:
-            return ", ".join(self.__onnx_providers)
-        else:
-            return "CPU"
+        return "CPU"
 
     @property
     def onnx_providers(self):
@@ -88,7 +89,3 @@ class HardwareAccelerator:
     
     def set_enabled(self, enable):
         self.__enabled = enable
-
-        
-
-    

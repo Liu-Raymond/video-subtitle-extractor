@@ -34,7 +34,9 @@ def main():
     elif args.cuda == "11.8":
         sub_modules.append(CustomPackage("paddlepaddle-gpu==3.0.0", deploy_mode=DEFAULT_DEPLOY_MODE, find_links=PYPI_PIP_SOURCE, opts="--index-url https://www.paddlepaddle.org.cn/packages/stable/cu118/ "))
     elif args.cuda == "12.6":
-        sub_modules.append(CustomPackage("paddlepaddle-gpu==3.0.0", deploy_mode=DEFAULT_DEPLOY_MODE, find_links=PYPI_PIP_SOURCE, opts="--index-url https://www.paddlepaddle.org.cn/packages/stable/cu126/ "))
+        sub_modules.append(CustomPackage("paddlepaddle-gpu==3.3.0", deploy_mode=DEFAULT_DEPLOY_MODE, find_links=PYPI_PIP_SOURCE, opts="--index-url https://www.paddlepaddle.org.cn/packages/stable/cu126/ "))
+    elif args.cuda == "12.9":
+        sub_modules.append(CustomPackage("paddlepaddle-gpu==3.3.0", deploy_mode=DEFAULT_DEPLOY_MODE, find_links=PYPI_PIP_SOURCE, opts="--index-url https://www.paddlepaddle.org.cn/packages/stable/cu129/ "))
 
     if os.getenv("QPT_Action") == "True":
         set_default_pip_source(PYPI_PIP_SOURCE)
@@ -45,7 +47,7 @@ def main():
         save_path=SAVE_PATH,
         icon=ICON_PATH,
         hidden_terminal=False,
-        requirements_file="./requirements.txt",
+        requirements_file="./requirements-common.txt" if args.cuda else "./requirements.txt",
         sub_modules=sub_modules,
     )
 

@@ -4,13 +4,13 @@ import importlib
 from paddleocr import PaddleOCR
 from backend.tools.hardware_accelerator import HardwareAccelerator
 from backend.tools.paddle_model_config import PaddleModelConfig
+from backend.tools.ocr_region import crop_to_area
 
 # 加载文本检测+识别模型
 class OcrRecogniser:
     def __init__(self):
         self.recogniser = None
-        # 占位，应该由main.py初始化
-        self.hardware_accelerator = HardwareAccelerator()
+        self.hardware_accelerator = HardwareAccelerator.instance()
 
     @staticmethod
     def y_round(y):
@@ -21,7 +21,8 @@ class OcrRecogniser:
         else:
             return y_max
 
-    def predict(self, image):
+    def predict(self, image, sub_area=None):
+        image, offset_x, offset_y = crop_to_area(image, sub_area if config.cropToSelection.value else None)
         if not self.recogniser:
             self.recogniser = self.init_model()
 
@@ -77,7 +78,10 @@ class OcrRecogniser:
         for coord, rec, box in ranked_res:
             # 将 coordinate 转换回 4 点格式
             xmin, xmax, ymin, ymax = coord
-            sorted_dt_box.append([(xmin, ymin), (xmax, ymin), (xmax, ymax), (xmin, ymax)])
+            sorted_dt_box.append([(xmin + offset_x, ymin + offset_y),
+                                  (xmax + offset_x, ymin + offset_y),
+                                  (xmax + offset_x, ymax + offset_y),
+                                  (xmin + offset_x, ymax + offset_y)])
             sorted_rec_res.append(rec)
 
         return sorted_dt_box, sorted_rec_res
@@ -100,6 +104,9 @@ class OcrRecogniser:
             text_rec_score_thresh=0,
             device=device,
         )
+        if device == 'cpu':
+            # Avoid the oneDNN PIR attribute conversion failure on Paddle 3.3.
+            kwargs['enable_mkldnn'] = False
         if model_config.DET_MODEL_NAME:
             kwargs['text_detection_model_name'] = model_config.DET_MODEL_NAME
         if model_config.REC_MODEL_NAME:

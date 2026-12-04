@@ -97,6 +97,7 @@ class SubtitleExtractorGUI(FluentWindow):
     def closeEvent(self, event):
         """程序关闭时保存窗口位置并恢复标准输出和标准错误"""
         self.save_window_position()
+        self.homeInterface.preview_worker.stop()
         # 断开信号连接
         # self.themeListener.terminate()
         # self.themeListener.deleteLater()
@@ -171,6 +172,7 @@ class SubtitleExtractorGUI(FluentWindow):
 
 
 if __name__ == '__main__':
+    multiprocessing.freeze_support()
     multiprocessing.set_start_method("spawn")
     QApplication.setHighDpiScaleFactorRoundingPolicy(
     Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)

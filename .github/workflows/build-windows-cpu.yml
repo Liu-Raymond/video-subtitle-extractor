@@ -1,9 +1,6 @@
 name: Build Windows CPU
 
 on: 
-  push:
-    branches:
-      - '**'
   workflow_dispatch:
     inputs:
       ssh:

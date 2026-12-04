@@ -349,6 +349,12 @@ $RECYCLE.BIN/
 *.lnk
 *.srt
 *.txt
+!requirements*.txt
+/.cache/
+/validation-output/
+/.tools/
+/build/
+/dist/
 
 # End of https://www.toptal.com/developers/gitignore/api/intellij+all,python,pycharm+all,macos,windows
 /backend/models/V2/ch_det/inference.pdiparams

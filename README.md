@@ -1,5 +1,65 @@
 简体中文 | [English](README_en.md)
 
+## 此 fork 的 Windows 修复与启动
+
+安装版在本 fork 的 [Releases](https://github.com/Liu-Raymond/video-subtitle-extractor/releases) 发布。
+`VideoSubtitleExtractor-Raymond-2.3.0-GPU-Setup.exe` 自带 Python 3.12、模型及 CUDA 12.9 运行库，
+安装后可直接启动，无需另外安装 Python、Paddle 或 CUDA Toolkit；仍需可用的 NVIDIA 显卡驱动。
+关闭硬件加速可使用 CPU。配置、缓存和日志保存在 `%LOCALAPPDATA%\VideoSubtitleExtractor-Raymond`，
+与程序目录分开，卸载程序不会删除这些用户数据。
+
+本地开发版修复了 OCR 进度提前到达约 94%、OCR 线程异常后队列永久等待、
+VideoSubFinder 路径带空格及输出管道阻塞、最后一批字幕帧漏处理的问题。
+识别结果逐帧写入 `output/<视频名>/subtitle/raw.txt.partial`，成功后改名为 `raw.txt`；
+失败时保留中间结果，并在同目录写入 `ocr-error.log`。VideoSubFinder 的日志为
+`output/<视频名>/videosubfinder.log`。
+
+GUI 支持将一个或多个本地视频拖入预览区或任务列表；运行任务时暂停接收新文件。
+拖动时间轴时，后台线程只解码最近一次请求，避免每次定位都阻塞界面。
+
+高级设置中的“仅识别框选区域”默认开启：快速、自动、精确模式都会先按自定义字幕框裁剪，
+再检测和识别文字，选区外的水印不会进入 OCR。坐标会映射回原视频，时间轴处理保持一致。
+框选时请在文字周围留少量边距，避免切掉笔画；关闭该开关可恢复全帧识别后按选区过滤。
+“未框选时的识别范围”中的全屏／上半／下半只在没有自定义字幕框时生效。
+
+Windows NVIDIA GPU 开发环境使用 Python 3.12：
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-gpu-cu129.txt
+.\start-gpu.cmd
+```
+
+如果这个虚拟环境已经装过 CPU 版，先执行
+`.\.venv\Scripts\python.exe -m pip uninstall -y paddlepaddle`，再安装 GPU 依赖。
+CPU 环境仍使用 `requirements.txt`；两种 Paddle 包不要同时安装。
+本地 `.venv` 已准备好时，直接双击 `start-gpu.cmd` 即可，不需要覆盖原安装版。
+CUDA 包的安装方式参考 [Paddle 官方 Windows 文档](https://github.com/PaddlePaddle/docs/blob/develop/docs/install/pip/windows-pip.md)。
+
+PaddleOCR 3.x 在此实现中使用 Paddle 后端；检测到 DirectML/ONNX provider
+不代表 OCR 已使用 GPU。VideoSubFinder 的关键帧检测使用 CPU，OCR 可独立使用 NVIDIA GPU。
+
+2026-12-04 已在 Windows、RTX 5070 Ti、Paddle 3.3.0 / CUDA 12.9 上验证快速、自动和精确模式，
+三种模式均从仓库中文测试视频的前 6 秒生成 3 条非空字幕，26 项回归测试通过。
+CPU 单帧识别也已验证。短片段测试包含模型冷启动，不能用于推算长视频速度；
+原先出现问题的长视频尚需实际复测。新增 CUDA 12.9 手动打包工作流，尚未验证安装包构建。
+
+开发验证命令：
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe scripts\validate_extraction.py --mode fast
+.\.venv\Scripts\python.exe scripts\validate_extraction.py --mode auto
+```
+
+后两条命令使用仓库自带视频，输出测试字幕和进度数据到 `validation-output/`。
+
+Windows 安装包构建使用 `scripts/build_windows_installer.py`，从已验证的 `.venv` 复制私有运行环境，
+用系统 .NET Framework 编译小型原生启动器，再调用便携模式的 Inno Setup 7（`.tools/inno/ISCC.exe`）。
+先用 `--stage-only` 生成 `dist/VideoSubtitleExtractor-Raymond`，运行其中的 EXE 加 `--verify`
+验证完整 GUI、GPU OCR 和非空 SRT，再用 `--skip-stage` 生成 `installer_output/` 下的安装包。
+原有 QPT 工作流保留为手动触发，避免推送修复源码时自动发布旧构建目标。
+
 <p align="center"><img src="https://github.com/YaoFANGUK/video-subtitle-extractor/raw/main/design/icon_1024.png" alt="VSE Logo" width="128"/></p>
 
 ## 项目简介

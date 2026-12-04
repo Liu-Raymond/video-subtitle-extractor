@@ -1,9 +1,6 @@
 name: Build Windows CUDA 11.8
 
 on: 
-  push:
-    branches:
-      - '**'
   workflow_dispatch:
     inputs:
       ssh:

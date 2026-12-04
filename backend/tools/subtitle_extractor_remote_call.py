@@ -17,7 +17,8 @@ class SubtitleExtractorRemoteCall:
         self.queue = multiprocessing.Queue()
         self.callbacks = {}
         self.running = True
-        threading.Thread(target=self.run, daemon=True).start()
+        self._thread = threading.Thread(target=self.run, daemon=True)
+        self._thread.start()
     
     def run(self):
         try:
@@ -32,7 +33,11 @@ class SubtitleExtractorRemoteCall:
             self.running = False
 
     def stop(self):
-        self.running = False
+        # Drain queued logs/errors before stopping, and wake an idle reader.
+        if self.running:
+            self.queue.put((Command.FINISH, ()))
+        if threading.current_thread() is not self._thread:
+            self._thread.join()
 
     def register_update_progress_callback(self, callback):
         self.callbacks[Command.PROGRESS] = callback

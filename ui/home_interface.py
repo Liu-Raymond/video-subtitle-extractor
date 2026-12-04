@@ -5,12 +5,13 @@ import multiprocessing
 import time
 import traceback
 from PySide6.QtWidgets import QWidget, QHBoxLayout, QVBoxLayout
-from PySide6.QtCore import Slot, QRect, Signal
+from PySide6.QtCore import Slot, QRect, Signal, QEvent, QSignalBlocker
 from PySide6.QtGui import QTextCharFormat, QColor
 from PySide6 import QtWidgets
 from qfluentwidgets import (PushButton, CardWidget, PlainTextEdit, FluentIcon)
 from ui.setting_interface import SettingInterface
 from ui.component.video_display_component import VideoDisplayComponent
+from ui.component.video_preview_worker import VideoPreviewWorker
 from ui.component.task_list_component import TaskListComponent, TaskStatus, TaskOptions
 from ui.icon.my_fluent_icon import MyFluentIcon
 from backend.config import config, tr
@@ -43,6 +44,13 @@ class HomeInterface(QWidget):
         self.current_processing_task_index = -1
 
         self.__init_widgets()
+        self.setAcceptDrops(True)
+        for target in (self.video_display, self.task_list_component.table.viewport(), self.output_text.viewport()):
+            target.setAcceptDrops(True)
+            target.installEventFilter(self)
+        self.preview_worker = VideoPreviewWorker(self)
+        self.preview_worker.frame_ready.connect(self._preview_ready)
+        self.preview_worker.start()
         self.progress_signal.connect(self.update_progress)
         self.append_log_signal.connect(self.append_log)
         self.task_error_signal.connect(self.on_task_error)
@@ -147,13 +155,49 @@ class HomeInterface(QWidget):
 
     
     def slider_changed(self, value):
-        if self.video_cap is not None and self.video_cap.isOpened():
-            frame_no = self.video_slider.value()
-            self.video_cap.set(cv2.CAP_PROP_POS_FRAMES, frame_no)
-            ret, frame = self.video_cap.read()
-            if ret:
-                # 更新预览图像
-                self.update_preview(frame)
+        if self.video_path:
+            self.preview_worker.request(self.video_path, value)
+
+    @Slot(str, int, object)
+    def _preview_ready(self, path, frame_no, frame):
+        if path == self.video_path and frame_no == self.video_slider.value():
+            self.update_preview(frame)
+
+    VIDEO_EXTENSIONS = {'.mp4', '.mkv', '.flv', '.wmv', '.avi', '.mov', '.m4v',
+                        '.webm', '.ts', '.mts', '.m2ts', '.mpg', '.mpeg'}
+
+    def _dropped_videos(self, mime):
+        if self.running_task or not mime.hasUrls():
+            return []
+        return [os.path.normpath(url.toLocalFile()) for url in mime.urls()
+                if url.isLocalFile() and os.path.isfile(url.toLocalFile())
+                and os.path.splitext(url.toLocalFile())[1].lower() in self.VIDEO_EXTENSIONS]
+
+    def dragEnterEvent(self, event):
+        if self._dropped_videos(event.mimeData()):
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
+    def dragMoveEvent(self, event):
+        self.dragEnterEvent(event)
+
+    def dropEvent(self, event):
+        files = self._dropped_videos(event.mimeData())
+        if files:
+            self.add_files(files)
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
+    def eventFilter(self, obj, event):
+        if event.type() in (QEvent.DragEnter, QEvent.DragMove):
+            self.dragEnterEvent(event)
+            return True
+        if event.type() == QEvent.Drop:
+            self.dropEvent(event)
+            return True
+        return super().eventFilter(obj, event)
 
     def ab_sections_changed(self, ab_sections):
         get_current_task_index = self.task_list_component.get_current_task_index()
@@ -423,6 +467,7 @@ class HomeInterface(QWidget):
         except Exception as e:
             traceback.print_exc()
             SubtitleExtractorRemoteCall.remote_call_catch_error(queue, e)
+            raise
         finally:
             if sr:
                 sr.isFinished = True
@@ -555,31 +600,26 @@ class HomeInterface(QWidget):
             self.task_list_component.update_task_status(self.current_processing_task_index, TaskStatus.FAILED)
 
     def load_video(self, video_path):
-        self.video_path = video_path
+        candidate = cv2.VideoCapture(video_path)
+        ret, frame = candidate.read() if candidate.isOpened() else (False, None)
+        if not ret:
+            candidate.release()
+            return False
         if self.video_cap:
             self.video_cap.release()
-            self.video_cap = None
-        self.video_cap = cv2.VideoCapture(self.video_path)
-        if not self.video_cap.isOpened():
-            return False
-        ret, frame = self.video_cap.read()
-        if not ret:
-            return False
+        self.video_path = video_path
+        self.video_cap = candidate
         self.frame_count = int(self.video_cap.get(cv2.CAP_PROP_FRAME_COUNT))
         self.frame_height = int(self.video_cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
         self.frame_width = int(self.video_cap.get(cv2.CAP_PROP_FRAME_WIDTH))
         self.fps = self.video_cap.get(cv2.CAP_PROP_FPS)
         
+        with QSignalBlocker(self.video_slider):
+            self.video_slider.setMaximum(max(1, self.frame_count))
+            self.video_slider.setValue(1)
         self.update_preview(frame)
-        self.video_slider.setMaximum(self.frame_count)
-        self.video_slider.setValue(1)
         self.video_display_component.set_dragger_enabled(True)
         return True
-        self.video_slider.setMaximum(self.frame_count)
-        self.video_slider.setValue(1)
-        self.video_display_component.set_dragger_enabled(True)
-        return True
-
 
     def open_file(self):
         files, _ = QtWidgets.QFileDialog.getOpenFileNames(
@@ -588,24 +628,27 @@ class HomeInterface(QWidget):
             "",
             "All Files (*.*);;MP4 Files (*.mp4);;FLV Files (*.flv);;WMV Files (*.wmv);;AVI Files (*.avi)"
         )
-        if files:
-            files_loaded = []
-            # 倒序打开, 确保第一个视频截图显示在屏幕上
-            for path in reversed(files):
-                if self.load_video(path):
-                    self.append_output(f"{tr['SubtitleExtractorGUI']['OpenVideoSuccess']}: {path}")
-                    files_loaded.append(path)
-                else:
-                    self.append_output(f"{tr['SubtitleExtractorGUI']['OpenVideoFailed']}: {path}")
-            # 正序添加, 确保任务列表顺序一致
-            for path in reversed(files_loaded):
-                # 添加到任务列表
-                self.task_list_component.add_task(path)
-            index = max(0, self.task_list_component.find_task_index_by_path(path))
+        self.add_files(files)
+
+    def add_files(self, files):
+        if self.running_task:
+            return
+        files_loaded = []
+        for path in reversed(list(dict.fromkeys(files))):
+            if self.load_video(path):
+                self.append_output(f"{tr['SubtitleExtractorGUI']['OpenVideoSuccess']}: {path}")
+                files_loaded.append(path)
+            else:
+                self.append_output(f"{tr['SubtitleExtractorGUI']['OpenVideoFailed']}: {path}")
+        for path in reversed(files_loaded):
+            self.task_list_component.add_task(path)
+        if files_loaded:
+            index = self.task_list_component.find_task_index_by_path(files_loaded[-1])
             self.task_list_component.select_task(index)
 
     def closeEvent(self, event):
         """窗口关闭时断开信号连接"""
+        self.preview_worker.stop()
         try:
             # 断开信号连接
             self.progress_signal.disconnect(self.update_progress)
@@ -624,4 +667,3 @@ class HomeInterface(QWidget):
         except Exception as e:
             print(f"Error during close window:", e)
         super().closeEvent(event)
-    

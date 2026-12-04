@@ -1,0 +1,59 @@
+"""Offline verification of the complete installed runtime, GUI and GPU OCR."""
+import json
+import multiprocessing
+import os
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+
+def main():
+    from PySide6.QtWidgets import QApplication
+    from backend.config import config, VERSION
+    from gui import SubtitleExtractorGUI
+    from backend.main import SubtitleExtractor
+    from backend.bean.subtitle_area import SubtitleArea
+    import cv2
+    import paddle
+    import pysrt
+
+    data = Path(os.environ['VSE_DATA_HOME'])
+    config.checkUpdateOnStartup.value = False
+    config.cropToSelection.value = True
+    config.hardwareAcceleration.value = True
+    config.mode.value = 'fast'
+    config.language.value = 'ch'
+    app = QApplication([])
+    window = SubtitleExtractorGUI()
+    window.resize(1200, 800)
+    window.show()
+    app.processEvents()
+    sample = ROOT / 'test' / 'test_cn.mp4'
+    assert window.homeInterface.load_video(str(sample))
+    assert window.advancedSettingInterface.crop_to_selection.isChecked()
+    window.homeInterface.video_slider.setValue(60)
+    app.processEvents()
+    window.close()
+    cap = cv2.VideoCapture(str(sample))
+    width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+    height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    cap.release()
+    extractor = SubtitleExtractor(str(sample))
+    assert extractor.hardware_accelerator.has_cuda(), 'Packaged Paddle did not activate CUDA'
+    extractor.sub_area = SubtitleArea(int(height * .80), int(height * .97), int(width * .05), int(width * .95))
+    extractor.subtitle_output_path = str(data / 'verification.srt')
+    extractor.run()
+    subtitles = pysrt.open(extractor.subtitle_output_path, encoding='utf-8')
+    assert len(subtitles) >= 3, 'Packaged extraction produced incomplete subtitles'
+    result = {'version': VERSION, 'python': sys.executable, 'paddle': paddle.__version__,
+              'cuda': paddle.version.cuda(), 'gui': 'passed', 'crop_to_selection': True,
+              'subtitles': len(subtitles), 'srt': extractor.subtitle_output_path}
+    (data / 'verification.json').write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')
+    print(json.dumps(result, ensure_ascii=False))
+
+
+if __name__ == '__main__':
+    multiprocessing.freeze_support()
+    main()

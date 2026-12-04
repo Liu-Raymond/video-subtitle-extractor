@@ -37,6 +37,8 @@ import platform
 import multiprocessing
 import time
 import pysrt
+import queue
+from backend.tools.ocr_progress import OcrProgress
 
 class SubtitleExtractor:
     """
@@ -60,7 +62,7 @@ class SubtitleExtractor:
         # 通过视频路径获取视频名称
         self.vd_name = Path(self.video_path).stem
         # 临时存储文件夹
-        self.temp_output_dir = os.path.join(os.path.dirname(BASE_DIR), 'output', str(self.vd_name))
+        self.temp_output_dir = os.path.join(os.environ.get('VSE_DATA_HOME', os.path.dirname(BASE_DIR)), 'output', str(self.vd_name))
         # 视频帧总数
         self.frame_count = self.video_cap.get(cv2.CAP_PROP_FRAME_COUNT)
         # 视频帧率
@@ -149,9 +151,18 @@ class SubtitleExtractor:
 
         # 往字幕OCR任务队列中，添加OCR识别任务结束标志
         # 任务格式为：(total_frame_count总帧数, current_frame_no当前帧, dt_box检测框, rec_res识别结果, 当前帧时间， subtitle_area字幕区域)
-        self.subtitle_ocr_task_queue.put((self.frame_count, -1, None, None, None, None))
+        self._enqueue_ocr_task((self.frame_count, -1, None, None, None, None))
         # 等待子线程完成
         subtitle_ocr_process.join()
+        self._ocr_progress_thread.join()
+        if self._ocr_error:
+            raise RuntimeError(self._ocr_error)
+        if subtitle_ocr_process.exitcode != 0:
+            raise RuntimeError(f'OCR process exited with code {subtitle_ocr_process.exitcode}')
+        if not os.path.isfile(self.raw_subtitle_path):
+            raise RuntimeError('OCR did not produce raw.txt')
+        if os.path.getsize(self.raw_subtitle_path) == 0:
+            raise RuntimeError('No subtitle text recognized. Check the subtitle region, language and VideoSubFinder log.')
         # 打印完成提示
         self.append_output(tr['Main']['FinishProcessFrame'])
         self.append_output(tr['Main']['FinishFindSub'])
@@ -251,8 +262,8 @@ class SubtitleExtractor:
                 break
             current_frame_no += 1
             # subtitle_ocr_task_queue: (total_frame_count总帧数, current_frame_no当前帧, dt_box检测框, rec_res识别结果, 当前帧时间，subtitle_area字幕区域)
-            task = (self.frame_count, current_frame_no, None, None, None, config.subtitleArea.value)
-            self.subtitle_ocr_task_queue.put(task)
+            task = (self.frame_count, current_frame_no, None, None, None, (None if self.sub_area is not None else config.subtitleArea.value))
+            self._enqueue_ocr_task(task)
             # 更新进度条
             self.update_progress(frame_extract=(current_frame_no / self.frame_count) * 100)
             # 跳到下一个采样帧
@@ -288,7 +299,7 @@ class SubtitleExtractor:
             # 读取视频帧成功
             current_frame_no += 1
             tbar.update(1)
-            dt_boxes, elapse = self.sub_detector.detect_subtitle(frame)
+            dt_boxes, elapse = self.sub_detector.detect_subtitle(frame, self.sub_area)
             has_subtitle = False
             sub_area = self.sub_area
             if sub_area is not None:
@@ -312,7 +323,7 @@ class SubtitleExtractor:
                 # 判断是字幕头还是尾
                 if is_finding_start_frame_no:
                     start_frame_no = current_frame_no
-                    dt_box, rec_res = self.ocr.predict(frame)
+                    dt_box, rec_res = self.ocr.predict(frame, self.sub_area)
                     area_text1 = "".join(self.__get_area_text((dt_box, rec_res)))
                     if start_frame_no not in compare_ocr_result_cache.keys():
                         compare_ocr_result_cache[current_frame_no] = {'text': area_text1, 'dt_box': dt_box, 'rec_res': rec_res}
@@ -366,9 +377,9 @@ class SubtitleExtractor:
                 else:
                     dt_box, rec_res = None, None
                 # subtitle_ocr_task_queue: (total_frame_count总帧数, current_frame_no当前帧, dt_box检测框, rec_res识别结果, 当前帧时间， subtitle_area字幕区域)
-                task = (total_frame_count, ocr_info_frame_no, dt_box, rec_res, None, config.subtitleArea.value)
+                task = (total_frame_count, ocr_info_frame_no, dt_box, rec_res, None, (None if self.sub_area is not None else config.subtitleArea.value))
                 # 添加任务
-                self.subtitle_ocr_task_queue.put(task)
+                self._enqueue_ocr_task(task)
                 self.update_progress(frame_extract=(current_frame_no / self.frame_count) * 100)
 
         while len(ocr_args_list) > 0:
@@ -378,9 +389,9 @@ class SubtitleExtractor:
                 dt_box, rec_res = predict_result['dt_box'], predict_result['rec_res']
             else:
                 dt_box, rec_res = None, None
-            task = (total_frame_count, ocr_info_frame_no, dt_box, rec_res, None, config.subtitleArea.value)
+            task = (total_frame_count, ocr_info_frame_no, dt_box, rec_res, None, (None if self.sub_area is not None else config.subtitleArea.value))
             # 添加任务
-            self.subtitle_ocr_task_queue.put(task)
+            self._enqueue_ocr_task(task)
         self.video_cap.release()
 
     def extract_frame_by_vsf(self):
@@ -397,11 +408,13 @@ class SubtitleExtractor:
             processed_image = set()
             rgb_images_path = os.path.join(self.temp_output_dir, 'RGBImages')
             time_pattern = re.compile(r'^\d+_\d+_\d+_\d+__')
-            while self.vsf_running and not self.isFinished:
+            while not self.isFinished:
+                finished = not self.vsf_running
                 time.sleep(0.2)
                 # 如果还没有rgb_images_path说明vsf还没处理完
                 if not os.path.exists(rgb_images_path):
-                    # 继续等待
+                    if finished:
+                        return
                     continue
                 try:
                     # 将列表按文件名排序
@@ -419,8 +432,8 @@ class SubtitleExtractor:
                         total_ms = int(ms) + int(s) * 1000 + int(m) * 60 * 1000 + int(h) * 60 * 60 * 1000
                         if total_ms > last_total_ms:
                             frame_no = int(total_ms / self.fps)
-                            task = (self.frame_count, frame_no, None, None, total_ms, config.subtitleArea.value)
-                            self.subtitle_ocr_task_queue.put(task)
+                            task = (self.frame_count, frame_no, None, None, total_ms, (None if self.sub_area is not None else config.subtitleArea.value))
+                            self._enqueue_ocr_task(task)
                         last_total_ms = total_ms
                         if total_ms / duration_ms >= 1:
                             self.update_progress(frame_extract=100)
@@ -430,31 +443,8 @@ class SubtitleExtractor:
                 # 文件被清理了
                 except FileNotFoundError:
                     return
-
-        def vsf_output(out, ):
-            duration_ms = (self.frame_count / self.fps) * 1000
-            last_total_ms = 0
-            for line in iter(out.readline, b''):
-                line = line.decode("utf-8")
-                # self.append_output('line', line, type(line), line.startswith('Frame: '))
-                if line.startswith('Frame: '):
-                    line = line.replace("\n", "")
-                    line = line.replace("Frame: ", "")
-                    h, m, s, ms = line.split('__')[0].split('_')
-                    total_ms = int(ms) + int(s) * 1000 + int(m) * 60 * 1000 + int(h) * 60 * 60 * 1000
-                    if total_ms > last_total_ms:
-                        frame_no = int(total_ms / self.fps)
-                        task = (self.frame_count, frame_no, None, None, total_ms, config.subtitleArea.value)
-                        self.subtitle_ocr_task_queue.put(task)
-                    last_total_ms = total_ms
-                    if total_ms / duration_ms >= 1:
-                        self.update_progress(frame_extract=100)
-                        return
-                    else:
-                        self.update_progress(frame_extract=(total_ms / duration_ms) * 100)
-                else:
-                    self.append_output(line.strip())
-            out.close()
+                if finished:
+                    return
 
         # 定义videoSubFinder所在路径
         if platform.system() == 'Windows':
@@ -480,41 +470,53 @@ class SubtitleExtractor:
             cpu_count = max(multiprocessing.cpu_count() - 2, 1)
         if config.videoSubFinderCpuCores.value > 0:
             cpu_count = config.videoSubFinderCpuCores.value
-        if platform.system() == 'Windows':
-            # 定义执行命令
-            cmd = f"{path_vsf} --use_cuda -c -r -i \"{self.video_path}\" -o \"{self.temp_output_dir}\" -ces \"{self.vsf_subtitle}\" "
-            cmd += f"-te {top_end} -be {bottom_end} -le {left_end} -re {right_end} -nthr {cpu_count} -nocrthr {cpu_count} "
-            cmd += f"--open_video_{config.videoSubFinderDecoder.value.value.lower()} "
-            # 计算进度
+        cmd = [path_vsf, '-c', '-r', '-i', self.video_path, '-o', self.temp_output_dir,
+               '-ces', self.vsf_subtitle, '-te', str(top_end), '-be', str(bottom_end),
+               '-le', str(left_end), '-re', str(right_end), '-nthr', str(cpu_count),
+               f'--open_video_{config.videoSubFinderDecoder.value.value.lower()}']
+        # VSF bundles its own CUDA kernels, which may not support a GPU that
+        # Paddle supports (for example Blackwell). Keep frame finding on CPU;
+        # OCR still uses the selected Paddle GPU independently.
+        scan_errors = []
+
+        def scan_frames():
             try:
-                self.vsf_running = True
-                Thread(target=count_process, daemon=True).start()       
-                # 已知BUG: test_chinese_cht.flv在net drive上会导致无法停止, 但在本地不会, 可能是vsf的原因
-                p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=1,
-                                    close_fds='posix' in sys.builtin_module_names, shell=False, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+                count_process()
+            except Exception:
+                scan_errors.append(traceback.format_exc())
+
+        self.vsf_running = True
+        scanner = Thread(target=scan_frames, daemon=True)
+        scanner.start()
+        try:
+            # File redirection avoids a full stdout/stderr pipe blocking VSF.
+            # Argument lists preserve paths containing spaces on every platform.
+            log_path = os.path.join(self.temp_output_dir, 'videosubfinder.log')
+            with open(log_path, 'w', encoding='utf-8') as log:
+                kwargs = {'creationflags': subprocess.CREATE_NO_WINDOW} if platform.system() == 'Windows' else {'start_new_session': True}
+                p = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, shell=False, **kwargs)
                 ProcessManager.instance().add_process(p)
                 self.manage_process(p.pid)
-                p.wait()
-            finally:
-                self.vsf_running = False
-        else:
-            # 定义执行命令
-            cmd = f"{path_vsf} -c -r -i \"{self.video_path}\" -o \"{self.temp_output_dir}\" -ces \"{self.vsf_subtitle}\" "
-            if self.hardware_accelerator.has_accelerator():
-                cmd += "--use_cuda "
-            cmd += f"-te {top_end} -be {bottom_end} -le {left_end} -re {right_end} -nthr {cpu_count} -dsi "
-            cmd += f"--open_video_{config.videoSubFinderDecoder.value.value.lower()} "
-            self.vsf_running = True
-            try:
-                p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=1,
-                                    close_fds='posix' in sys.builtin_module_names, shell=True,
-                                    start_new_session=True)
-                Thread(target=vsf_output, daemon=True, args=(p.stderr,)).start()
-                ProcessManager.instance().add_process(p)
-                self.manage_process(p.pid)
-                p.wait()
-            finally:
-                self.vsf_running = False
+                while p.poll() is None:
+                    if self._ocr_error or scan_errors:
+                        p.terminate()
+                        p.wait()
+                        raise RuntimeError(self._ocr_error or scan_errors[0])
+                    time.sleep(0.2)
+                # The bundled wxWidgets Windows build returns -1 even after
+                # writing a complete timing SRT. Accept that legacy code only
+                # when the expected output was actually produced in this run.
+                legacy_success = (p.returncode in (-1, 0xFFFFFFFF)
+                                  and os.path.isfile(self.vsf_subtitle))
+                if p.returncode and not legacy_success:
+                    raise RuntimeError(f'VideoSubFinder exited with code {p.returncode}; see {log_path}')
+        finally:
+            self.vsf_running = False
+            scanner.join()
+        if scan_errors:
+            raise RuntimeError(scan_errors[0])
+        self.update_progress(frame_extract=100)
+
     def filter_watermark(self):
         """
         去除原始字幕文本中的水印区域的文本
@@ -926,14 +928,14 @@ class SubtitleExtractor:
         if img1_no in result_cache:
             area_text1 = result_cache[img1_no]['text']
         else:
-            dt_box, rec_res = self.ocr.predict(img1)
+            dt_box, rec_res = self.ocr.predict(img1, self.sub_area)
             area_text1 = "".join(self.__get_area_text((dt_box, rec_res)))
             result_cache[img1_no] = {'text': area_text1, 'dt_box': dt_box, 'rec_res': rec_res}
 
         if img2_no in result_cache:
             area_text2 = result_cache[img2_no]['text']
         else:
-            dt_box, rec_res = self.ocr.predict(img2)
+            dt_box, rec_res = self.ocr.predict(img2, self.sub_area)
             area_text2 = "".join(self.__get_area_text((dt_box, rec_res)))
             result_cache[img2_no] = {'text': area_text2, 'dt_box': dt_box, 'rec_res': rec_res}
         delete_no_list = []
@@ -998,41 +1000,42 @@ class SubtitleExtractor:
         # 通知所有监听器
         self.notify_progress_listeners()
 
+    def _enqueue_ocr_task(self, task):
+        if self._ocr_error:
+            raise RuntimeError(self._ocr_error)
+        if not self._ocr_process.is_alive():
+            raise RuntimeError(f'OCR process stopped unexpectedly ({self._ocr_process.exitcode})')
+        self.subtitle_ocr_task_queue.put(task)
+
     def start_subtitle_ocr_async(self):
+        self._ocr_error = None
+
         def get_ocr_progress():
-            """
-            获取ocr识别进度
-            生产者在所有帧入队后发送 (-2, total_tasks) 告知总帧数
-            消费者每处理一帧发送 (frame_no, processed_count)
-            消费者处理完全部帧后发送 (-1, total_tasks)
-            """
-            notify = True
-            total_tasks = None
+            progress = OcrProgress(self.frame_count, self.fps)
             while True:
-                value = self.subtitle_ocr_progress_queue.get(block=True)
-                if notify:
-                    self.append_output(tr['Main']['StartFindSub'])
-                    notify = False
-                # 生产者告知总帧数 value = (-2, total_tasks)
-                if isinstance(value, tuple) and len(value) == 2 and value[0] == -2:
-                    total_tasks = value[1]
+                try:
+                    value = self.subtitle_ocr_progress_queue.get(timeout=0.2)
+                except queue.Empty:
+                    if not process.is_alive():
+                        self._ocr_error = 'OCR process exited without a completion message'
+                        return
                     continue
-                # 终止条件
-                if value == -1:
-                    self.update_progress(ocr=100)
+                if isinstance(value, tuple) and value[0] == -3:
+                    self._ocr_error = value[1]
+                    self.append_output(self._ocr_error)
                     return
+                if isinstance(value, tuple) and value[0] == -2:
+                    progress.total = value[1]
+                    continue
                 if isinstance(value, tuple) and value[0] == -1:
                     self.update_progress(ocr=100)
                     return
-                # value = (frame_no, processed_count)
                 if isinstance(value, tuple) and len(value) == 2:
-                    _, processed_count = value
-                    if total_tasks and total_tasks > 0:
-                        ocr_pct = min(99, processed_count / total_tasks * 100)
-                    else:
-                        ocr_pct = min(99, processed_count)
-                    self.update_progress(ocr=ocr_pct)
+                    progress.use_vsf = self.use_vsf
+                    self.update_progress(ocr=progress.update(*value))
         options = {
+            'CROP_TO_SELECTION': config.cropToSelection.value,
+            'MODE': config.mode.value,
             'REC_CHAR_TYPE': config.language.value,
             'DROP_SCORE': config.dropScore.value / 100.0,
             'SUB_AREA_DEVIATION_RATE': config.subtitleAreaDeviationRate.value / 100.0,
@@ -1045,7 +1048,9 @@ class SubtitleExtractor:
         self.subtitle_ocr_task_queue = task_queue
         self.subtitle_ocr_progress_queue = progress_queue
         # 开启线程负责更新OCR进度
-        Thread(target=get_ocr_progress, daemon=True).start()
+        self._ocr_process = process
+        self._ocr_progress_thread = Thread(target=get_ocr_progress, daemon=True)
+        self._ocr_progress_thread.start()
         return process
 
     def srt2txt(self, srt_file):
@@ -1093,7 +1098,7 @@ class SubtitleExtractor:
             except Exception as e:
                 traceback.print_exc()
 
-    def manage_process(pid):
+    def manage_process(self, pid):
         pass
 
 if __name__ == '__main__':
